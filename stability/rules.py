@@ -27,6 +27,7 @@ class OriginalRule:
     """Always drain at least the worst burst."""
 
     name = "original"
+    explanation = "s_min must be at least a_max, which is {a_max}"
 
     def policy_problem(self, policy: Policy, limits: Limits) -> str | None:
         if policy.s_min < limits.a_max:
@@ -41,6 +42,7 @@ class BacklogRule:
     """Drain just enough that the worst burst would still fit under Q."""
 
     name = "backlog"
+    explanation = "s_max must be at least a_max, which is {a_max}"
 
     def policy_problem(self, policy: Policy, limits: Limits) -> str | None:
         if policy.s_max < limits.a_max:

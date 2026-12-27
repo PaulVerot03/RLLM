@@ -105,4 +105,5 @@ If `Q` changes over time, use its average.
 | Average backlog bounds | Proven above. The backlog rule's bound is also checked in one long run |
 | The backlog rule reserves less capacity than the fixed policy | Simulated only, on made-up traffic |
 | Real switches, limiters and radios behave like the model | **Not tested yet** (milestones 3 and 5) |
-| The LLM and the PPO agent make good choices | **Not tested yet** (milestones 2 and 4). Safety does not depend on it |
+| The LLM makes good choices | Measured in `results/llm_*.md`. Safety does not depend on it |
+| The PPO agent makes good choices | **Not tested yet** (milestone 4). Safety does not depend on it |
