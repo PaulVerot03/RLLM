@@ -42,7 +42,7 @@ function mountain(dt) {
   });
   g.fillStyle = ink; g.beginPath(); g.roundRect(X(500) - 42, h - 25, 84, 22, 5); g.fill(); g.fillStyle = bg; g.font = '600 13px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('Gateway', X(500), h - 9); g.textAlign = 'left';
   if (hot) say('Eruption at the crater', 585, 92, 24);
-  for (const { from: [x, y], now } of world.quakes) if (now > .3) { g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(x), Y(y)); g.lineTo(X(x), Y(surface(x) - 24)); g.stroke(); circle(x, y, 7, crit); say('Small earthquake starts here', x - 60, surface(x) - 28, 17) }
+  for (const { from: [x, y], now } of world.quakes) if (now > .3) { g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(x), Y(y)); g.lineTo(X(x), Y(surface(x) - 24)); g.stroke(); circle(x, y, 7, crit); say('Small earthquake starts here', x < 500 ? x - 225 : x, surface(x) - 28, 17) }
 }
 
 // The words above the picture: what, when, where, how strong, and who noticed.
