@@ -4,8 +4,10 @@ An IoT network that tunes itself, with a guarantee that it never lets a queue
 overflow as long as arrivals respect a known ceiling. A fast agent adjusts drain rates, a slow local LLM suggests better rules,
 and a small mechanical gate refuses any unsafe suggestion.
 
-**Status: milestone 2.** The stability core is done, and a real local LLM can drive the
-slow loop. The network is still simulated, and the fast agent is a simple stand-in.
+**Status: milestone 3.** The safety rule is proven and holds in simulation. On an emulated
+network with real queues it held in the four scenarios but not under stress, because two
+of the proof's assumptions are not exact there: see [`docs/emulation.md`](docs/emulation.md).
+The fast agent is still a simple stand-in.
 
 ## Run it
 
@@ -22,6 +24,9 @@ then run `./run_llm.sh`. It writes a report for that machine, such as
 [`results/llm_laptop-nvidia-t500-4gb.md`](results/llm_laptop-nvidia-t500-4gb.md), and
 logs every model answer in a `.jsonl` file beside it.
 What the results mean: [`docs/llm-findings.md`](docs/llm-findings.md).
+
+To test on real Linux queues, run `./run_emulation.sh`. It writes
+[`results/emulation.md`](results/emulation.md).
 
 ## How it works
 
@@ -76,6 +81,8 @@ Read the files in this order.
 | `scenarios.py` | The four traffic patterns |
 | `simulation.py` | Puts it all together |
 | `kpis.py` | Latency, loss, goodput, cost, recovery |
+
+The emulated network is in `emulation/`: read `network.py`, then `control_loop.py`.
 
 Tests are in `tests/`. `test_known_flaws.py` reproduces the flaws found in the first
 design.
