@@ -11,8 +11,8 @@ Written by `./run.sh`. Simulation only: no real network, LLM or PPO agent.
 
 | System | Proposals | Accepted | Rejected | Mean gate time |
 |---|---|---|---|---|
-| original rule + slow loop | 1520 | 0 | 1520 | 0.02 ms |
-| backlog rule + slow loop | 1520 | 1520 | 0 | 0.67 ms |
+| original rule + slow loop | 1520 | 0 | 1520 | 0.01 ms |
+| backlog rule + slow loop | 1520 | 1520 | 0 | 0.32 ms |
 
 ### Why the original rule rejects these proposals
 

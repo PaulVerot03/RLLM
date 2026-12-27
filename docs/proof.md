@@ -171,6 +171,9 @@ With `Q = 200`, `a_max = 100`, and timing within its budgets:
 The gate accepts a policy only if `s_min >= 10`, `Q >= 176` and `s_max >= 145`, and only
 if the current backlog is at most the new `Q - 31`.
 
+**Result: the bound held** in all 35 runs. The worst backlog was 115, at most 113 at a
+control step, and at most 94 packets arrived in a step. See [`emulation.md`](emulation.md).
+
 ## Proven, tested, or neither
 
 | Claim | Status |

@@ -1,50 +1,55 @@
 # Emulated network report
 
 Written by `./run_emulation.sh`. Real Linux queues and packets, emulated hosts.
-Limits: `a_max` = 100 packets per 150 ms step, `Q` = 200.
+Every run was repeated with 5 seeds. The bounds were fixed before running.
 
-## Do the proof's assumptions hold?
+## With the margins: PASS
 
-| Assumption | Result | Worst case | How often |
+87,860 control steps, over all queues.
+
+| What the proof says or assumes | Bound | Worst seen | Violations |
 |---|---|---|---|
-| At most `a_max` arrivals per step | **FAILS** | 109 arrivals | 808 of 19,168 steps (4.2%) |
-| The chosen drain really happens | **FAILS** | 110 packets too few | 1,645 of 19,168 steps (8.6%) |
-| **Result: the backlog never exceeds `Q`** | **FAILS** | 82 packets over | 145 of 19,168 steps (0.8%) |
+| **The backlog never exceeds `Q`** | 200 packets | 115 packets | none |
+| Backlog at a control step | 169 packets | 113 packets | none |
+| Arrivals per step | 100 packets | 94 packets | none |
+| Drain missing beyond the allowed loss | 0 packets | 0 packets | none |
+| Step longer or shorter than 150 ms | 10 ms | 5.872 ms | none |
+| From reading to new drain applied | 20 ms | 17.14 ms | none |
 
 ## Each run
 
-Margin is how far the backlog went above the model's worst case for that step.
-`Q` would have to be set at least that much lower than the real limit.
-The four stress runs always drain as little as the safety rule allows.
+The control is the setup before the fixes. It is expected to fail.
 
-| Run | Most arrivals | Most missing drain | Over `Q` by | Steps over `Q` | Margin needed |
-|---|---|---|---|---|---|
-| sudden surge | 109 | 2 | 0 | 0 of 3196 | 9 |
-| competing classes | 109 | 1 | 0 | 0 of 3196 | 0 |
-| shifting load | 97 | 4 | 0 | 0 of 3196 | 0 |
-| node failure | 109 | 55 | 0 | 0 of 3196 | 41 |
-| steady stress, s_min = 1 | 106 | 12 | 1 | 2 of 1596 | 10 |
-| steady stress, s_min = 10 | 106 | 7 | 6 | 25 of 1596 | 7 |
-| stress with pauses, s_min = 1 | 109 | 110 | 82 | 74 of 1596 | 110 |
-| stress with pauses, s_min = 10 | 109 | 12 | 9 | 44 of 1596 | 12 |
-
-## Timing
-
-- Step length: 145.6 to 154.0 ms, instead of 150.
-- Reading the queues: typically 1.0 ms, at most 6.2 ms.
-- From reading to the new drain being applied: typically 3.9 ms, at most 14.6 ms.
-- From applied to packets leaving at the new rate, by the drain before the change:
-  - 1 per step: typically 116 ms, at most 148 ms
-  - 10 per step: typically 12 ms, at most 16 ms
-  - 50 per step: typically 6 ms, at most 6 ms
-
-## KPIs in the four scenarios
-
-| Scenario | p95 latency | Loss | Reserved capacity | Proposals accepted |
+| Run | Setup | Highest backlog | Steps over `Q` | Highest at a control step |
 |---|---|---|---|---|
-| sudden surge | 147 ms | 3.9% | 52.4 packets/step | 8 of 12 |
-| competing classes | 134 ms | 0.9% | 66.3 packets/step | 6 of 12 |
-| shifting load | 148 ms | 0.0% | 59.9 packets/step | 12 of 12 |
-| node failure | 148 ms | 0.2% | 54.7 packets/step | 12 of 12 |
+| sudden surge | margins | 94 | 0 of 15,980 | 93 |
+| competing classes | margins | 100 | 0 of 15,980 | 100 |
+| shifting load | margins | 93 | 0 of 15,980 | 91 |
+| node failure | margins | 88 | 0 of 15,980 | 86 |
+| steady | margins | 113 | 0 of 7,980 | 112 |
+| pauses | margins | 114 | 0 of 7,980 | 113 |
+| late start | margins | 115 | 0 of 7,980 | 112 |
+| pauses | control | 298 | 186 of 7,980 | 298 |
+| late start | control | 303 | 456 of 7,980 | 303 |
 
-Packets dropped by the switch queues themselves, over all runs: 0.
+## How late a queue speeds up
+
+- From 1 packets per step: typically 117 ms, at most 151 ms
+- From 10 packets per step: typically 9 ms, at most 14 ms
+- From 50 packets per step: typically 6 ms, at most 6 ms
+
+## What the margins cost
+
+Simulated on the same traffic, with the scripted loops.
+
+| Scenario | Reserved before | Reserved now | Loss before | Loss now |
+|---|---|---|---|---|
+| sudden surge | 55.7 | 54.2 | 3.9% | 6.1% |
+| competing classes | 44.5 | 45.0 | 2.4% | 7.7% |
+| shifting load | 64.7 | 64.6 | 0.0% | 0.2% |
+| node failure | 58.8 | 58.3 | 0.2% | 0.3% |
+
+p95 latency measured with the margins: sudden surge 149 ms, competing classes 162 ms, shifting load 149 ms, node failure 149 ms.
+
+Slow loop proposals: 240 accepted.
+Packets dropped by the switch queues themselves: 0.
