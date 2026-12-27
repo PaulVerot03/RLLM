@@ -57,7 +57,7 @@
 <h2 id="mesh">Reroute around an overloaded link</h2>
 <span class="tag live">Live simulation in your browser</span>
 <p class="lead">Real sensors often form a mesh: they pass each other's data on towards the gateway. That adds a second kind of action. Besides how fast to send, each sensor can choose which way to send, again every second.</p>
-<p>Both meshes below get exactly the same traffic, and one link has become slow. <b>Click a link</b> in either drawing to slow it down, click again to break it, and once more to repair it.</p>
+<p>These are the 24 seismic sensors of the volcano, each with a temperature sensor beside it. Both meshes below get exactly the same traffic, and one link has become slow. <b>Click a link</b> in either drawing to slow it down, click again to break it, and once more to repair it.</p>
 <div id="mesh-panel">
 <div class="rlbar"><button class="go" id="mesh-erupt"></button><button id="mesh-break">Break the busiest link</button><button id="mesh-repair">Repair all links</button><button id="mesh-play">Pause</button>
 <label>Speed <select id="mesh-speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="20">20×</option></select></label><span id="mesh-now"></span></div>
@@ -123,10 +123,10 @@
 <li><b>Not tested together:</b> the LLM and the trained RL agent. You can combine them here (choose the RL agent as the fast loop, then give a goal), but our experiments never did.</li>
 <li>The factory case is for monitoring. It is not meant for safety control.</li></ul>
 <h3>Sources for the scenarios</h3>
-<ul class="small"><li><a href="https://www.usenix.org/legacy/event/osdi06/tech/full_papers/werner-allen/werner-allen_html/osdi.html">Werner-Allen et al., OSDI 2006</a>: 16 sensors on the Reventador volcano. Radio speed, seismic data rates, and the number and length of small events.</li>
+<ul class="small"><li><a href="https://www.usenix.org/legacy/event/osdi06/tech/full_papers/werner-allen/werner-allen_html/osdi.html">Werner-Allen et al., OSDI 2006</a>: 16 sensors on the Reventador volcano. Radio speed, seismic data rates (we use one channel: 100 samples of 24 bits per second), and the number and length of small events.</li>
 <li><a href="https://new.abb.com/power-generation/in-control/in-control-01-2017/tens-hundreds-or-thousands">ABB</a>: up to 350 alerts in 10 minutes in power generation.</li>
 <li><a href="https://www.rfc-editor.org/rfc/rfc5673.html">RFC 5673</a>: number of industrial devices, how often they report, and the size of vibration recordings.</li>
-<li>Assumed by us: the eruption, noise, footsteps, temperatures, energy costs, and the number and speed of uploading machines.</li></ul>
+<li>Assumed by us: the number and place of our sensors, how shaking weakens with distance, the eruption, noise, footsteps, temperatures, energy costs, and the number and speed of uploading machines.</li></ul>
 <p class="small">Priority is marked in the <a href="https://www.rfc-editor.org/rfc/rfc2474">DSCP field</a> of a packet. The TCP urgent flag looks similar, but it is <a href="https://www.rfc-editor.org/rfc/rfc6093">not recommended for new applications</a>.</p></section></div>
 <footer class="small">Goals typed here go to an LLM on our own server. They are not logged or stored. Please don't type personal information.</footer>
 </main><div id="tip" hidden></div>
@@ -140,8 +140,8 @@ const TRAINED = /*TRAINED*/;
 </script>
 <script>
 { // a block, so that names here do not clash with the browser's own
-/*APP*/
 /*MOUNTAIN*/
+/*APP*/
 /*RLVIEW*/
 { // the mesh has its own Q and its own clock
 /*MESH*/

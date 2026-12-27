@@ -33,7 +33,7 @@ class Mesh {                                                // nodes 0 to n-1, a
     for (let active = Array.from({ length: n }, (_, k) => (t + k) % n); active.length;) active = active.filter(a => {
       const kind = this.queues[a][0].length ? 0 : 1, queue = this.queues[a][kind];
       if (!queue.length || !radio[a]) return false;
-      const to = wishes[a].find(([b, i]) => left[i] && radio[b] && (b === n || came[b] < Q - seen[b] && (kind === 0 || seen[b] + came[b] < Q_OTHER)));   // room first
+      const to = wishes[a].find(([b, i]) => left[i] >= 1 && radio[b] && (b === n || came[b] < Q - seen[b] && (kind === 0 || seen[b] + came[b] < Q_OTHER)));   // room first
       if (!to) return false;
       const [b, i] = to, packet = queue.shift(); left[i]--; radio[a]--; radio[b]--; carried[i]++;
       if (b === n) received.push(packet); else { came[b]++; inbox.push([b, kind, packet]) }

@@ -15,7 +15,7 @@ function mountain(dt) {
   const say = (text, x, y, size, weight = 600) => { g.font = `${weight} ${Math.max(13, size * u)}px system-ui, sans-serif`; const wide = g.measureText(text).width, tall = Math.max(13, size * u), left = Math.max(4, Math.min(w - wide - 14, X(x))); g.fillStyle = bg; g.beginPath(); g.roundRect(left - 6, Y(y) - tall, wide + 12, tall * 1.35, 5); g.fill(); g.fillStyle = ink; g.fillText(text, left, Y(y)) };
   g.fillStyle = paint(hot ? '--ash' : '--sky'); g.fillRect(0, 0, w, h);
   if (hot) {                                                        // glow, ash and glowing rocks
-    const glow = g.createRadialGradient(X(500), Y(95), 0, X(500), Y(95), 260 * u); glow.addColorStop(0, crit); glow.addColorStop(1, 'transparent'); g.globalAlpha = .55 * grown; g.fillStyle = glow; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+    const glow = g.createRadialGradient(X(500), Y(95), 0, X(500), Y(95), 260 * u); glow.addColorStop(0, crit); glow.addColorStop(1, crit.replace('rgb(', 'rgba(').replace(')', ', 0)')); g.globalAlpha = .55 * grown; g.fillStyle = glow; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
     for (let i = 0; i < 54; i++) { const p = (beat * .16 + i / 54) % 1; circle(500 + Math.sin(i * 7.3) * (12 + 95 * p) + 150 * p * p, 96 - 185 * grown * p, 12 + 40 * p, paint(i % 3 ? '--smoke' : '--smoke2'), .62 * (1 - p)) }
     for (let i = 0; i < 34; i++) { const p = (beat * .55 + i * .618) % 1, side = Math.sin(i * 4.1) * 120; circle(500 + side * p, 98 - 290 * grown * p * (1 - .8 * p) + 60 * p * p, 3.4, crit, 1 - p * p) }
   }
@@ -32,16 +32,17 @@ function mountain(dt) {
     for (const line of LAVA) { const upto = Math.min(1, since / 90) * (line.length - 1); g.lineWidth = 8 * u; g.beginPath(); line.forEach(([x, y], i) => { if (i <= upto) i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); else if (i - upto < 1) { const [a, b] = line[i - 1], f = upto - i + 1; g.lineTo(X(a + (x - a) * f), Y(b + (y - b) * f)) } }); g.stroke() }
     circle(500, 101, 30 + 3 * Math.sin(beat * 9), crit, .9);
   }
+  const level = world.shaking.map(x => Math.log2(Math.max(1, x)));
+  SITES.seismic.forEach(([x, y], n) => { if (level[n] > .8) circle(x, y, 7 + 8 * level[n], hot ? paint('--lamp') : bg, .3) });
   SITES.temperature.forEach(([x, y]) => { circle(x, y, 6.5, bg); circle(x, y, 4.5, other) });
   SITES.seismic.forEach(([x, y], n) => {
-    const level = Math.log2(Math.max(1, world.shaking[n])), size = Math.max(9, 5.5 / u), a = X(x), b = Y(y), s = size * u;
-    if (level > .8) circle(x, y, 7 + 8 * level, hot ? paint('--lamp') : bg, .3);
+    const size = Math.max(9, 5.5 / u), a = X(x), b = Y(y), s = size * u;
     g.beginPath(); g.moveTo(a, b - s * 1.15); g.lineTo(a + s, b + s * .75); g.lineTo(a - s, b + s * .75); g.closePath(); g.fillStyle = o.agree[n] ? crit : calm; g.strokeStyle = bg; g.lineWidth = 2; g.fill(); g.stroke();
     if (world.walking.includes(n)) say('Footsteps', x + 14, y + 5, 13, 400);
   });
   g.fillStyle = ink; g.beginPath(); g.roundRect(X(500) - 42, h - 25, 84, 22, 5); g.fill(); g.fillStyle = bg; g.font = '600 13px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('Gateway', X(500), h - 9); g.textAlign = 'left';
   if (hot) say('Eruption at the crater', 585, 92, 24);
-  for (const { from: [x, y], now } of world.quakes) if (now > .3) { circle(x, y, 7, crit); say(`Small earthquake, ${now.toFixed(1)}× normal shaking at its source`, x + 14, y + 5, 15) }
+  for (const { from: [x, y], now } of world.quakes) if (now > .3) { g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(x), Y(y)); g.lineTo(X(x), Y(surface(x) - 24)); g.stroke(); circle(x, y, 7, crit); say('Small earthquake starts here', x - 60, surface(x) - 28, 17) }
 }
 
 // The words above the picture: what, when, where, how strong, and who noticed.
