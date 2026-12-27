@@ -28,6 +28,9 @@ What the results mean: [`docs/llm-findings.md`](docs/llm-findings.md).
 To train the learning fast agent and compare it, run `./run_ppo.sh`. It writes
 [`results/ppo.md`](results/ppo.md).
 
+To see it all live, build the web page in [`dashboard/`](dashboard/README.md). You type a goal, an
+LLM proposes settings, and the gate decides.
+
 To test on real Linux queues, run `./run_emulation.sh`. It writes
 [`results/emulation.md`](results/emulation.md).
 

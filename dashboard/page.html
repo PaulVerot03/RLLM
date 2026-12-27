@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Zero-touch IoT lab</title>
+<meta name="description" content="Give an IoT network a goal in plain language. An LLM proposes settings, a safety gate checks them, and you watch the effect in a live simulation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>/*STYLE*/</style></head><body>
+<header class="wrap">
+<h1>Tell an IoT network what you want</h1>
+<p class="lead">Type a goal. A language model (LLM) turns it into settings, a safety gate checks them, and you see what changes. The network is a simulation that runs in your browser. The LLM is real.</p>
+<nav aria-label="Sections"><a href="#goal">Give a goal</a><a href="#network">Watch the network</a><a href="#inside">Look inside</a><a href="#rl">Watch the RL agent</a><a href="#break">Try to break it</a><a href="#proof">Why it is safe</a><a href="#results">What we found</a><a href="#words">Words and sources</a></nav>
+</header>
+<div class="bar"><div class="wrap">
+<button id="pick-volcano">Volcano</button><button id="pick-factory">Factory</button>
+<button id="start" class="go"></button><button id="small">Small earthquake</button><button id="play">Pause</button><button id="again">Restart</button>
+<label>Speed <select id="speed"><option value="1">1×</option><option value="10" selected>10×</option><option value="60">60×</option></select></label><span id="now"></span>
+</div></div>
+<main class="wrap">
+
+<h2 id="goal">Give the network a goal</h2>
+<div class="ask">
+<p id="case-text"></p>
+<form id="form"><textarea id="intent" maxlength="300" rows="2" aria-label="Your goal"></textarea><button class="go" id="send">Ask the LLM</button></form>
+<div class="chips" id="chips"></div>
+<p class="small" id="llm-status">Checking if the LLM is online…</p>
+<div class="steps" aria-live="polite">
+<section><h3>1. What the LLM gets</h3><div id="step1"></div></section>
+<section><h3>2. How it reasons</h3><div id="step2"></div></section>
+<section><h3>3. What it proposes</h3><div id="step3"></div></section>
+<section><h3>4. The gate decides</h3><div id="step4"></div></section>
+<section class="wide"><h3>5. The effect</h3><div id="step5"></div></section>
+</div></div>
+
+<h2 id="network">Watch the network</h2>
+<span class="tag live">Live simulation in your browser</span>
+<p class="story" id="story"></p>
+<div class="two" id="sides"></div>
+<div class="key" id="key"></div>
+<table id="scores"></table>
+<p class="small" id="scores-note"></p>
+
+<h2 id="inside">Look inside</h2>
+<p>This is how data and decisions move. The parts with a thick green border are the only ones that safety depends on, and none of them uses AI. The dark bar at the bottom is the hardware: everything above has to live within it. Select a part to see what it does, what it is doing now, and what you can change.</p>
+<div class="brain" id="brain"></div>
+<p class="down">↓ The settings go to every part below. Data moves from left to right.</p>
+<canvas id="flow" role="img" aria-label="Packets moving through the network"></canvas>
+<div class="chain" id="chain"></div>
+<div id="hard"></div>
+<div class="detail" id="detail"></div>
+
+<h3 style="margin-top:36px">What just happened</h3>
+<ul id="feed"></ul>
+
+<h2 id="rl">Watch the RL agent decide</h2>
+<span class="tag live">Real trained agent, simulated queue</span>
+<p class="lead">The LLM changes the settings now and then. Something else must choose the drain speed, again and again. We trained agents for that job with reinforcement learning (RL): each made a million practice decisions, and what worked became more likely. This is one of them, deciding live in your browser.</p>
+<p>It works here on the queue it was trained for: one decision every 150 ms, ten speeds from 10 to 200 packets per step, and a price for capacity that goes up and down. It is a different queue from the volcano above.</p>
+<div id="rl-panel">
+<div class="rlbar"><label>Who decides <select id="rl-who"></select></label><label>Traffic <select id="rl-traffic"></select></label><label>Price of capacity <select id="rl-price"></select></label>
+<label>Speed <select id="rl-speed-choice"><option value="1">Slow: 1 decision per second</option><option value="6.67">Real time: 7 per second</option><option value="100">Fast: 100 per second</option></select></label>
+<button id="rl-play">Pause</button><button id="rl-step">One decision</button><button id="rl-burst">Send a burst</button></div>
+<div class="ask"><div class="steps even" style="margin-top:0">
+<section><h3>1. What it sees</h3><div id="rl1"></div></section>
+<section><h3>2. What it chooses</h3><div id="rl2"></div></section>
+<section><h3>3. The safety floor checks</h3><div id="rl3"></div></section>
+<section><h3>4. What happens</h3><div id="rl4"></div></section></div></div>
+<div class="two rlcharts"><section><h3>Speed, for the last 400 decisions</h3><canvas id="rl-speed" data-plot role="img" aria-label="Speed chosen by the agent and by the script"></canvas><div class="key"><span><i class="t"></i>Agent's speed</span><span><i class="ink"></i>Script's speed</span><span><i class="floor"></i>Safety floor</span></div></section>
+<section><h3>Packets waiting</h3><canvas id="rl-queue" data-plot role="img" aria-label="Packets waiting with the agent and with the script"></canvas><div class="key"><span><i class="o"></i>With the agent</span><span><i class="ink"></i>With the script, same traffic</span><span><i class="dash"></i>Limit Q</span></div></section></div>
+<div class="two rlcharts"><section><h3>What it learned</h3><p class="small">Across: packets waiting. Up: the speed it would choose. The dot is the choice it just made. Change the price and watch the line move.</p><canvas id="rl-curve" class="tall" role="img" aria-label="Speed that the agent would choose for each length of the queue"></canvas><div class="key"><span><i class="t"></i>This agent</span><span><i class="dash"></i>Script</span><span><i class="o"></i>Exact table</span><span><i class="c"></i>Now</span></div>
+<p class="small">The script always picks the slowest speed that empties the queue. The table holds the best choices, calculated from typical traffic.</p></section>
+<section><h3>Why did it choose that?</h3><div id="rl-why"></div><h3 style="margin-top:24px">Is it any good?</h3><table id="rl-scores"></table><p class="small" style="margin-top:8px">Over the full test of 320,000 decisions, agent 3 costs 0.2% less than the script. The other four cost more. See <a href="#results">what we found</a>.</p></section></div>
+</div>
+
+<h2 id="break">Try to break it</h2>
+<p>Each experiment changes the live network above. Watch the backlog: the number of packets waiting must never pass its limit, Q.</p>
+<div class="cards" id="experiments"></div>
+
+<h2 id="proof">Why it is safe</h2>
+<span class="tag measured">Proven</span>
+<p class="lead">The queue can never overflow, whatever the AI does. The reason fits in one line: before each step, enough packets must leave to make room for the worst burst.</p>
+<div class="two">
+<section><h3>Check it yourself</h3>
+<p>The limit Q is 200 packets, and at most 100 packets can arrive in one step.</p>
+<div class="field"><label>Packets waiting now<output id="v-q"></output><input type="range" id="q" min="0" max="200" value="170"></label></div>
+<div class="field"><label>Packets that arrive next<output id="v-a"></output><input type="range" id="a" min="0" max="100" value="100"></label></div>
+<div class="sum" id="sum" aria-live="polite"></div><p id="sum-why"></p></section>
+<section><h3>The argument</h3>
+<ul><li><b>If the queue empties,</b> only the new arrivals remain. They are at most 100, which is below 200.</li>
+<li><b>If it doesn't,</b> at least "waiting + 100 − 200" packets have left. Even if 100 arrive, at most 200 remain.</li>
+<li><b>So each step that starts within the limit ends within it.</b> The next step starts within the limit too, and so on.</li></ul>
+<p>The AI doesn't appear in this argument. That is the point: a wrong LLM, an untrained agent or a random one can waste capacity, but none can overflow the queue.</p>
+<p>It rests on two conditions: a limiter that really stops bursts at 100 packets, and a drain that really does what it is told. The hardware sets the frame: Q can't be larger than the memory of the device, and nothing can leave faster than the link allows. The <a href="#results">tests on real queues</a> show how the second one failed at first.</p>
+<p class="small">The same one-step rule was published before us by Bilal et al. (arXiv 2606.02368). Our part is the gate for an LLM, the margins for real queues, and the tests.</p></section></div>
+
+<h2 id="results">What we found</h2>
+<p>These results were recorded earlier and don't change when you use the page. Each one says how it was obtained.</p>
+<div id="findings"></div>
+
+<h2 id="words">Words and sources</h2>
+<div class="two"><section><h3>Words</h3><table id="glossary"></table></section>
+<section><h3>What is real here, and what is not</h3>
+<ul><li><b>Real:</b> the LLM, its answers, the gate, the safety rule, and the tests on Linux queues.</li>
+<li><b>Simulated:</b> the volcano, the factory, their sensors and the radio link.</li>
+<li><b>Not included:</b> lost radio signals, routing between sensors, empty batteries, and the small messages that sensors use to agree on an event.</li>
+<li><b>Simplified:</b> the live network decides once per second. Our tests on Linux queues did so every 150 ms, with extra safety margins that this page leaves out.</li>
+<li><b>Not tested together:</b> the LLM and the trained RL agent. You can combine them here (choose the RL agent as the fast loop, then give a goal), but our experiments never did.</li>
+<li>The factory case is for monitoring. It is not meant for safety control.</li></ul>
+<h3>Sources for the scenarios</h3>
+<ul class="small"><li><a href="https://www.usenix.org/legacy/event/osdi06/tech/full_papers/werner-allen/werner-allen_html/osdi.html">Werner-Allen et al., OSDI 2006</a>: 16 sensors on the Reventador volcano. Radio speed, seismic data rates, and the number and length of small events.</li>
+<li><a href="https://new.abb.com/power-generation/in-control/in-control-01-2017/tens-hundreds-or-thousands">ABB</a>: up to 350 alerts in 10 minutes in power generation.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc5673.html">RFC 5673</a>: number of industrial devices, how often they report, and the size of vibration recordings.</li>
+<li>Assumed by us: the eruption, noise, footsteps, temperatures, energy costs, and the number and speed of uploading machines.</li></ul>
+<p class="small">Priority is marked in the <a href="https://www.rfc-editor.org/rfc/rfc2474">DSCP field</a> of a packet. The TCP urgent flag looks similar, but it is <a href="https://www.rfc-editor.org/rfc/rfc6093">not recommended for new applications</a>.</p></section></div>
+<footer class="small">Goals typed here go to an LLM on our own server. They are not logged or stored. Please don't type personal information.</footer>
+</main><div id="tip" hidden></div>
+<script>
+const POLICY = /*POLICY*/;
+const RECORDED = /*RECORDED*/;
+const TRAINED = /*TRAINED*/;
+/*ENGINE*/
+/*RL*/
+</script>
+<script>
+{ // a block, so that names here do not clash with the browser's own
+/*APP*/
+/*RLVIEW*/
+}
+</script></body></html>
