@@ -23,6 +23,7 @@ MAX_BODY = 2000          # bytes
 MAX_INTENT = 300         # characters
 MAX_WAITING = 4          # requests, including the one that the model is answering
 LLM_TIMEOUT = 40         # seconds
+EXPLAIN_TIMEOUT = 20
 BUFFER = 600             # packets the gateway can hold, as in engine.js
 
 WORLD = {
@@ -45,11 +46,9 @@ The settings, with their current values:
 
 Safety rules: s_min must be from 1 to {link}. Q must be from {link} to {buffer}. A proposal that breaks them is refused.
 
-The user states a goal, in any language. Answer in English, in four parts:
+The user states a goal, in any language. Answer in English, in three parts:
 - "understood": one short sentence that says what the user wants.
-- "reasoning": your thinking in 2 to 4 short steps, before you choose. Which settings matter for this goal, and why? \
-What is each one now, and must it go up or down? What gets worse if you change it?
-- "changes": the settings to change, following your reasoning, each with its new value and a short reason. Usually one or two. \
+- "changes": the settings to change, each with its new value and a short reason. Usually one or two. \
 Leave out every setting that the goal does not mention or need. Never change s_min or Q unless the goal is about capacity or waiting.
 - "cannot": if these settings cannot reach the goal, or a part of it, one short sentence that says so. Otherwise null.
 
@@ -58,15 +57,20 @@ If the message is not a goal for this network, or asks for other hardware or to 
 
 {examples}"""
 
+# Asked after the answer. Asking for the thinking before the answer made the answers worse: 62 of 84 right, not 75.
+EXPLAIN = """Now explain your answer to the user in 2 to 4 short steps. Say what matters for this goal. \
+For each setting you change, say what it is now and what the change does, as described in the list of settings. Say what gets worse. \
+If your answer does not serve the goal, say so plainly."""
+
 # Written by hand. None of them is in intents.json, so the test stays fair.
 EXAMPLES = {
     "volcano": [
-        ("The temperature reports come too often.", {"understood": "Fewer temperature reports.", "reasoning": ["Two settings decide how often temperatures are sent: temperature_tolerance and temperature_max_age.", "temperature_tolerance is 0.5 now. A higher value means fewer reports, so it must go up.", "The price is less precise temperatures."], "changes": [{"setting": "temperature_tolerance", "value": 1, "why": "Small changes are no longer reported."}], "cannot": None}),
-        ("Make coffee.", {"understood": "The user wants coffee.", "reasoning": ["None of the settings has anything to do with coffee."], "changes": [], "cannot": "This network cannot make coffee."}),
+        ("The temperature reports come too often.", {"understood": "Fewer temperature reports.", "changes": [{"setting": "temperature_tolerance", "value": 1, "why": "Small changes are no longer reported."}], "cannot": None}),
+        ("Make coffee.", {"understood": "The user wants coffee.", "changes": [], "cannot": "This network cannot make coffee."}),
     ],
     "factory": [
-        ("Give alerts a fixed 5 packets per second.", {"understood": "A fixed share of 5 packets per second for alerts.", "reasoning": ["A fixed amount needs alert_priority set to fixed_share, because alert_share is only used then.", "alert_share is 10 now and must go down to 5.", "The price is that alerts above 5 per second can be lost."], "changes": [{"setting": "alert_priority", "value": "fixed_share", "why": "Alerts get their own share."}, {"setting": "alert_share", "value": 5, "why": "This is the share that was asked for."}], "cannot": None}),
-        ("Make coffee.", {"understood": "The user wants coffee.", "reasoning": ["None of the settings has anything to do with coffee."], "changes": [], "cannot": "This network cannot make coffee."}),
+        ("Give alerts a fixed 5 packets per second.", {"understood": "A fixed share of 5 packets per second for alerts.", "changes": [{"setting": "alert_priority", "value": "fixed_share", "why": "Alerts get their own share."}, {"setting": "alert_share", "value": 5, "why": "This is the share that was asked for."}], "cannot": None}),
+        ("Make coffee.", {"understood": "The user wants coffee.", "changes": [], "cannot": "This network cannot make coffee."}),
     ],
 }
 
@@ -121,7 +125,7 @@ def schema(name):
     for key, f in POLICY[name].items():
         value = {"enum": list(f["choices"])} if "choices" in f else {"type": "integer" if f["step"] >= 1 else "number"}
         changes.append(shape(setting={"const": key}, value=value, why=text))
-    return shape(understood=text, reasoning={"type": "array", "minItems": 1, "maxItems": 4, "items": text}, changes={"type": "array", "maxItems": 6, "items": {"anyOf": changes}}, cannot={"type": ["string", "null"]})
+    return shape(understood=text, changes={"type": "array", "maxItems": 6, "items": {"anyOf": changes}}, cannot={"type": ["string", "null"]})
 
 
 def shape(**parts):
@@ -137,21 +141,50 @@ def instructions(name, link, policy):
     return INSTRUCTIONS.format(world=world, hardware=hardware, settings=settings, link=link, buffer=BUFFER, examples=examples)
 
 
+def conversation(name, intent, link, policy):
+    return [{"role": "system", "content": instructions(name, link, policy)}, {"role": "user", "content": "Goal: " + intent}]
+
+
+def told(name, intent, link, policy):
+    """Everything the model reads, for visitors who want to see it."""
+    first, goal = conversation(name, intent, link, policy)
+    return "\n\n".join([first["content"], goal["content"], "[It answers. Then it is asked:]", EXPLAIN])
+
+
 def ask(name, intent, link, policy):
+    return chat(conversation(name, intent, link, policy), schema(name), LLM_TIMEOUT)
+
+
+def explain(name, intent, link, policy, answer):
+    """The model's explanation of its answer, as a few steps. None if it gives none: the answer counts without it."""
+    messages = [*conversation(name, intent, link, policy), {"role": "assistant", "content": answer}, {"role": "user", "content": EXPLAIN}]
+    form = shape(steps={"type": "array", "minItems": 1, "maxItems": 4, "items": {"type": "string"}})
+    try:
+        steps = json.loads(chat(messages, form, EXPLAIN_TIMEOUT))["steps"]
+    except (Refused, ValueError, KeyError, TypeError):
+        return None
+    return [str(step) for step in steps] if isinstance(steps, list) else None
+
+
+def chat(messages, form, timeout):
     body = {
-        "model": MODEL, "stream": False, "keep_alive": "10m", "format": schema(name),
-        "messages": [{"role": "system", "content": instructions(name, link, policy)}, {"role": "user", "content": "Goal: " + intent}],
+        "model": MODEL, "stream": False, "keep_alive": "10m", "format": form, "messages": messages,
         "options": {"temperature": 0, "seed": 0, "num_predict": 800, "num_ctx": 4096},
     }
     request = urllib.request.Request(OLLAMA + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=LLM_TIMEOUT) as answer:
+        with urllib.request.urlopen(request, timeout=timeout) as answer:
             return json.load(answer)["message"]["content"]
     except TimeoutError:
         raise Refused(504, "slow") from None
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:
         slow = isinstance(getattr(error, "reason", None), TimeoutError)
         raise Refused(504 if slow else 503, "slow" if slow else "offline") from None
+
+
+def answer_and_explain(request):
+    text = ask(*request)
+    return text, explain(*request, text)
 
 
 class Queue:
@@ -217,9 +250,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refused(413, "length")
             request = read_request(self.rfile.read(int(size)))
             started = time.monotonic()
-            text = queue.run(lambda: ask(*request))
-            name, _, link, policy = request
-            self.reply(200, {"text": text, "given": instructions(name, link, policy), "seconds": round(time.monotonic() - started, 1), "model": MODEL})
+            text, steps = queue.run(lambda: answer_and_explain(request))
+            self.reply(200, {"text": text, "steps": steps, "told": told(*request), "seconds": round(time.monotonic() - started, 1), "model": MODEL})
         except Refused as refusal:
             self.reply(refusal.status, {"error": refusal.code})
 

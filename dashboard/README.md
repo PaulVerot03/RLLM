@@ -42,5 +42,7 @@ With an LLM: start Ollama, run `python3 intent.py`, and let your web server pass
 - **The floor holds.** 600,000 simulated seconds with bad agents and random settings never
   pass `Q`. Without the floor, the queue grows past it.
 - **The gate refuses** malformed answers, unknown settings, wrong types and unsafe values.
+- **The LLM** gives the answer we expect for 18 of 20 new goals. Asked to think aloud before
+  choosing, it gets 15, so it chooses first and explains afterwards.
 - **The service** checks every request, asks the LLM one question at a time, and stores
   nothing. It has no tools: its answer is only text, until the gate has checked it.

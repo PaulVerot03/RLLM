@@ -49,8 +49,8 @@ def main():
         print("OK " if ok else "BAD", item["set"], seconds, item["intent"], changes, flush=True)
         if item["set"] == "tuning" and not item.get("example"):
             continue
-        out.append({"case": name, "intent": item["intent"], "text": text, "seconds": seconds, "asExpected": ok, "set": item["set"], "example": item.get("example", False)})
-    (HERE / "recorded.json").write_text(json.dumps({"model": intent.MODEL, "date": time.strftime("%Y-%m-%d"), "given": {name: intent.instructions(name, 100, {k: f["default"] for k, f in fields.items()}) for name, fields in intent.POLICY.items()}, "answers": out}, ensure_ascii=False, indent=1))
+        out.append({"case": name, "intent": item["intent"], "text": text, "steps": intent.explain(name, item["intent"], 100, policy, text), "seconds": seconds, "asExpected": ok, "set": item["set"], "example": item.get("example", False)})
+    (HERE / "recorded.json").write_text(json.dumps({"model": intent.MODEL, "date": time.strftime("%Y-%m-%d"), "told": {name: intent.told(name, "{goal}", 100, {k: f["default"] for k, f in fields.items()}) for name, fields in intent.POLICY.items()}, "answers": out}, ensure_ascii=False, indent=1))
     print("as expected:", ", ".join(f"{k} {a} of {b}" for k, (a, b) in right.items()))
 
 

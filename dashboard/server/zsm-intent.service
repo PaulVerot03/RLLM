@@ -13,6 +13,8 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
 PrivateTmp=yes
+# Without this line it could ask systemd to start a program that may.
+RestrictAddressFamilies=AF_INET AF_INET6
 
 [Install]
 WantedBy=default.target
