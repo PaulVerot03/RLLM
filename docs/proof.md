@@ -96,6 +96,81 @@ With the project's `ε = a_max - average arrivals`, that is `Q - ε`. It needs o
 assumptions above and that average arrivals exist; no variance condition is needed.
 If `Q` changes over time, use its average.
 
+## On a real network
+
+The emulated network showed two ways in which reality differs from the model: a limiter
+lets a burst through after a pause, and a slow queue speeds up late. This section adds
+both, and derives the margin that covers them. The numbers are in `stability/margins.py`.
+
+### What we allow the network to do
+
+| | Symbol | Value | Where it comes from |
+|---|---|---|---|
+| Normal step | `T` | 150 ms | Chosen |
+| Limiter burst | `b` | 10 packets | Chosen |
+| Lowest `s_min` | | 10 packets | Chosen, enforced by the gate |
+| A step may be longer or shorter by | `slip` | 10 ms | **Measured** (5 ms), rounded up |
+| From reading the backlog to the new rate being set | `delay` | 20 ms | **Measured** (19 ms), rounded up |
+
+The two measured budgets are **not guaranteed**. An ordinary Linux machine can always be
+late once. If a budget is exceeded, the proof says nothing about that moment. The report
+therefore counts every time it happens.
+
+### Arrivals: solved by the limiter alone
+
+A limiter with rate `r` and burst `b` passes at most `b + r x time` packets. The longest
+step is 160 ms, so we set `r = (a_max - b) / 160 ms`. Then at most `a_max` packets arrive
+in any step. The assumption of the first proof is true again.
+
+### The late start
+
+A new rate takes effect after `delay`. After that, the packet at the head of the queue
+may still wait for the time it was given at the *old* rate: at most one packet's time,
+`T / 10 = 15 ms`, because no drain is below 10. So
+
+```
+late = 20 + 15 = 35 ms
+```
+
+If the step is also 10 ms short, a drain of `s` works for only 105 of its 150 ms. One
+packet may be unfinished at the end. So, unless the queue empties, at least
+
+```
+0.7 x s - 1      packets leave        (30% may be lost)
+```
+
+### The two margins
+
+**Peak margin: inside a step.** Before the new drain acts, a burst and 35 ms of arrivals
+can join, and one packet may be on its way out: `10 + 0.5625 x 35 + 1`, rounded up to
+**31**. So the backlog must be at most `Q - 31` whenever a step starts.
+
+**Drain margin: at the end of a step.** The rule now aims at `aim = Q - 31 - margin`:
+
+```
+s >= q + a_max - aim
+```
+
+The next backlog is then at most `q - (0.7 s - 1) + a_max`. It is highest when `q` is as
+high as allowed, `Q - 31`. For it to be at most `Q - 31` again, we need
+`0.7 x (a_max + margin) >= a_max + 1`, which gives `margin = 101 / 0.7 - 100`, rounded
+up to **45**.
+
+After the late start, the backlog moves steadily up or down until the step ends, so it is
+never higher than at one of those two moments. Both are covered. If the queue empties,
+only the step's arrivals remain, at most `a_max`, which is below both limits. ∎
+
+### The expected bound, written before the test
+
+With `Q = 200`, `a_max = 100`, and timing within its budgets:
+
+- the backlog never exceeds **200**, at any moment;
+- it is at most **169** at every control step;
+- at most **100** packets arrive in a step.
+
+The gate accepts a policy only if `s_min >= 10`, `Q >= 176` and `s_max >= 145`, and only
+if the current backlog is at most the new `Q - 31`.
+
 ## Proven, tested, or neither
 
 | Claim | Status |
@@ -104,7 +179,8 @@ If `Q` changes over time, use its average.
 | A preset level always meets the floor | Proven above, and checked the same way |
 | Average backlog bounds | Proven above. The backlog rule's bound is also checked in one long run |
 | The backlog rule reserves less capacity than the fixed policy | Simulated only, on made-up traffic |
-| A real limiter and switch queue behave like the model | **Not exactly.** Under stress the backlog passed `Q`. See [`emulation.md`](emulation.md) |
+| `q <= Q` on a real network whose timing stays within its budgets | Proven above. Also checked against the worst network the budgets allow |
+| A real machine keeps within those budgets | **Assumed**, and measured in every run. See [`emulation.md`](emulation.md) |
 | Real radios and ESP32 nodes behave like the model | **Not tested yet** (milestone 5) |
 | The LLM makes good choices | Measured in `results/llm_*.md`. Safety does not depend on it |
 | The PPO agent makes good choices | **Not tested yet** (milestone 4). Safety does not depend on it |

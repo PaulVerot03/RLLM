@@ -4,7 +4,7 @@ Written by `./run.sh`. Simulation only: no real network, LLM or PPO agent.
 
 ## Safety: PASS
 
-- Tests: 27 run, 0 failed.
+- Tests: 31 run, 0 failed.
 - Backlog above Q in the scenarios: 0 of 1,280,000 steps checked.
 
 ## Proposals
@@ -12,7 +12,7 @@ Written by `./run.sh`. Simulation only: no real network, LLM or PPO agent.
 | System | Proposals | Accepted | Rejected | Mean gate time |
 |---|---|---|---|---|
 | original rule + slow loop | 1520 | 0 | 1520 | 0.02 ms |
-| backlog rule + slow loop | 1520 | 1520 | 0 | 0.63 ms |
+| backlog rule + slow loop | 1520 | 1520 | 0 | 0.67 ms |
 
 ### Why the original rule rejects these proposals
 

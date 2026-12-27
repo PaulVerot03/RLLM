@@ -10,11 +10,11 @@ HEADER_BYTES = 14 + 20 + 8  # Ethernet, IP, UDP
 PAYLOAD_BYTES = PACKET_BYTES - HEADER_BYTES
 
 # The limiter does not count the 14 Ethernet bytes; the queues do.
-LIMITER_SHARE = (PACKET_BYTES - 14) / PACKET_BYTES
+LIMITER_BYTES = PACKET_BYTES - 14
 
 
-def bits_per_second(packets_per_step: float) -> int:
-    return round(packets_per_step * PACKET_BYTES * 8 / STEP_SECONDS)
+def bits_per_second(packets_per_step: float, packet_bytes: int = PACKET_BYTES) -> int:
+    return round(packets_per_step * packet_bytes * 8 / STEP_SECONDS)
 
 
 def packets(byte_count: int) -> int:

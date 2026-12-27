@@ -25,6 +25,7 @@ class Step:
     dropped_so_far: int
     drain: int          # chosen for this step
     Q: int
+    expected: int       # the highest backlog the rule expects to read
     beyond_rule: bool   # backlog so high that no level meets the floor
 
 
@@ -66,7 +67,7 @@ def control(network: Network, start: float, steps: int, policy: Policy, rule,
                 recent = history[i][-SLOW_LOOP_EVERY:]
                 arrivals = arrivals_between(recent)
                 answer = scripted(Telemetry(arrivals, [s.backlog for s in recent],
-                                            policies[i], limits, "", ""))
+                                            policies[i], limits, "", "", rule.lowest_s_min))
                 decision = gate.review(answer.text, policies[i], readings[i][0],
                                        arrivals, rule, limits)
                 policies[i] = decision.policy
@@ -86,7 +87,8 @@ def control(network: Network, start: float, steps: int, policy: Policy, rule,
 
         for i, (backlog, sent, dropped) in enumerate(readings):
             history[i].append(Step(read_at, read_at - began, applied_at, backlog, sent,
-                                   dropped, drains[i], policies[i].Q, beyond[i]))
+                                   dropped, drains[i], policies[i].Q,
+                                   rule.highest_start(policies[i]), beyond[i]))
     watcher.stop()
     return {"steps": [[asdict(s) for s in queue] for queue in history],
             "samples": watcher.samples, "decisions": decisions}

@@ -1,21 +1,27 @@
-"""Check the proof's assumptions against the measurements: writes results/emulation.md.
+"""Compare the measurements with the bounds of docs/proof.md: writes results/emulation.md.
 
     python -m emulation.report RAW_FOLDER
 
-No tolerance is applied. One packet too many counts as a failure.
+No tolerance is applied. One packet or one millisecond too many counts as a violation.
 """
 
 import json
+import random
 import sys
 from collections import Counter
 from pathlib import Path
 
-from emulation.units import STEP_SECONDS
-from run_all import LIMITS
+from emulation.plan import KEEP_EVERY, STRESS
+from run_all import LIMITS, START
+from stability import margins
+from stability.rules import BacklogRule, NetworkRule
 from stability.scenarios import SCENARIOS
+from stability.simulation import run
+from stability.slow_loop import scripted
 
-STRESS = ["steady stress, s_min = 1", "steady stress, s_min = 10",
-          "stress with pauses, s_min = 1", "stress with pauses, s_min = 10"]
+SEEDS = range(5)
+RUNS = [(name, "margins") for name in [*SCENARIOS, *STRESS]] + \
+       [("pauses", "control"), ("late start", "control")]
 
 
 def total(step: dict) -> int:
@@ -24,37 +30,29 @@ def total(step: dict) -> int:
 
 
 def check(result: dict) -> dict:
-    """Compare each step with what the model promises for it."""
-    arrivals, missing, excess, margins, lengths = [], [], [], [], []
+    """The worst value of each quantity, and how often each bound was broken."""
+    worst = Counter()
+    broken = Counter()
+
+    def compare(name: str, value: float, bound: float) -> None:
+        worst[name] = max(worst[name], value)
+        broken[name] += value > bound
+
     for i, steps in enumerate(result["steps"]):
-        peaks = peaks_between(steps, result["samples"], i)
-        for now, after, peak in zip(steps, steps[1:], peaks):
-            arrived = total(after) - total(now)
+        for now, after, peak in zip(steps, steps[1:], peaks_between(steps, result["samples"], i)):
+            broken["steps"] += 1
             left = after["sent_so_far"] - now["sent_so_far"]
-            promised = min(now["backlog"], now["drain"])
-            most = max(0, now["backlog"] - now["drain"]) + LIMITS.a_max
-            arrivals.append(arrived)
-            missing.append(max(0, promised - left))
-            excess.append(max(peak, after["backlog"]) - now["Q"])
-            # The model speaks about the end of a step. Inside it, the backlog may
-            # also still be as high as it was at the start.
-            margins.append(max(after["backlog"] - most, peak - max(now["backlog"], most)))
-            lengths.append(1000 * (after["read_at"] - now["read_at"]))
-    first_queue = result["steps"][0]  # all queues are read and set together
-    return {
-        "steps": len(arrivals),
-        "most arrivals": max(arrivals),
-        "steps above a_max": sum(a > LIMITS.a_max for a in arrivals),
-        "most missing": max(missing),
-        "steps with missing": sum(m > 0 for m in missing),
-        "over Q by": max(0, max(excess)),
-        "steps over Q": sum(e > 0 for e in excess),
-        "margin": max(0, max(margins)),
-        "switch drops": sum(steps[-1]["dropped_so_far"] for steps in result["steps"]),
-        "shortest step": min(lengths), "longest step": max(lengths),
-        "reading": [1000 * s["read_took"] for s in first_queue],
-        "applying": [1000 * (s["applied_at"] - s["read_at"]) for s in first_queue],
-    }
+            enough = min(now["backlog"], (1 - margins.LOST_SHARE) * now["drain"] - 1)
+            length = 1000 * (after["read_at"] - now["read_at"])
+            delay = 1000 * (now["applied_at"] - now["read_at"] + now["read_took"])
+            compare("arrivals", total(after) - total(now), LIMITS.a_max)
+            compare("missing drain", max(0, enough - left), 0)
+            compare("step slip", abs(length - margins.STEP), margins.STEP_SLIP)
+            compare("apply delay", delay, margins.APPLY_DELAY)
+            compare("reading", after["backlog"], now["expected"])
+            compare("backlog", max(peak, after["backlog"]), now["Q"])
+        broken["switch drops"] += steps[-1]["dropped_so_far"]
+    return {"worst": worst, "broken": broken}
 
 
 def peaks_between(steps: list[dict], samples: list, queue: int) -> list[int]:
@@ -63,11 +61,20 @@ def peaks_between(steps: list[dict], samples: list, queue: int) -> list[int]:
     for now, after in zip(steps, steps[1:]):
         peak = 0
         while position < len(samples) and samples[position][0] < after["read_at"]:
-            if samples[position][0] > now["applied_at"]:
+            if samples[position][0] > now["read_at"]:
                 peak = max(peak, samples[position][1][queue])
             position += 1
         peaks.append(peak)
     return peaks
+
+
+def combine(checks: list[dict]) -> dict:
+    worst, broken = Counter(), Counter()
+    for c in checks:
+        broken += c["broken"]
+        for name, value in c["worst"].items():
+            worst[name] = max(worst[name], value)
+    return {"worst": worst, "broken": broken}
 
 
 def percentile(counts: Counter, share: float) -> int:
@@ -79,73 +86,76 @@ def percentile(counts: Counter, share: float) -> int:
     raise ValueError("nothing was measured")
 
 
-def kpis(result: dict) -> tuple[int, float, float]:
-    latency = Counter()
-    for queue in result["latency_ms"].values():
-        latency.update({int(ms): count for ms, count in queue.items()})
-    received, offered = sum(latency.values()), sum(result["offered"])
-    drains = [s["drain"] for steps in result["steps"] for s in steps]
-    return percentile(latency, 0.95), 100 * (1 - received / offered), sum(drains) / len(drains)
-
-
-def verdict(holds: bool) -> str:
-    return "holds" if holds else "**FAILS**"
+def cost_of_margins() -> list[str]:
+    """Simulated, so that both rules see exactly the same traffic."""
+    lines = []
+    per_step = int(margins.LIMITER_RATE * margins.STEP)
+    for scenario, make_traffic in SCENARIOS.items():
+        queues = [q[::KEEP_EVERY] for seed in SEEDS for q in make_traffic(random.Random(seed))]
+        cells = []
+        for rule, cap in ((BacklogRule(), LIMITS.a_max), (NetworkRule(), per_step)):
+            passed = [[min(packets, cap) for packets in q] for q in queues]
+            drains = [d for q in passed for d in run(q, START, rule, LIMITS, scripted).drains]
+            loss = 1 - sum(map(sum, passed)) / sum(map(sum, queues))
+            cells += [f"{sum(drains) / len(drains):.1f}", f"{100 * loss:.1f}%"]
+        lines.append(f"| {scenario} | {cells[0]} | {cells[2]} | {cells[1]} | {cells[3]} |")
+    return lines
 
 
 def main(folder: str) -> None:
-    raw = {name: json.loads(Path(folder, f"{name}.json").read_text())
-           for name in [*SCENARIOS, *STRESS]}
-    checks = {name: check(result) for name, result in raw.items()}
+    groups, latencies, decisions = {}, {name: Counter() for name in SCENARIOS}, Counter()
+    for name, setup in RUNS:
+        checks = []
+        for seed in SEEDS:
+            result = json.loads(Path(folder, f"{name}, {setup}, {seed}.json").read_text())
+            checks.append(check(result))
+            if name in SCENARIOS:
+                decisions.update(result["decisions"])
+                for queue in result["latency_ms"].values():
+                    latencies[name].update({int(ms): n for ms, n in queue.items()})
+        groups[name, setup] = combine(checks)
     delays = json.loads(Path(folder, "drain_delay.json").read_text())
-    every = checks.values()
+    new = combine([c for (_, setup), c in groups.items() if setup == "margins"])
+    steps = new["broken"]["steps"]
+    expected = NetworkRule().highest_start(START)
 
-    def worst(key: str) -> int:
-        return max(c[key] for c in every)
+    def row(label: str, name: str, bound: float, unit: str) -> str:
+        count = new["broken"][name]
+        return (f"| {label} | {bound:g} {unit} | {new['worst'][name]:.4g} {unit} | "
+                f"{'none' if count == 0 else f'**{count:,}**'} |")
 
-    def count(key: str) -> str:
-        found, steps = sum(c[key] for c in every), sum(c["steps"] for c in every)
-        return f"{found:,} of {steps:,} steps ({100 * found / steps:.1f}%)"
-
-    reading = sorted(ms for c in every for ms in c["reading"])
-    applying = sorted(ms for c in every for ms in c["applying"])
     lines = [
         "# Emulated network report", "",
         "Written by `./run_emulation.sh`. Real Linux queues and packets, emulated hosts.",
-        f"Limits: `a_max` = {LIMITS.a_max} packets per {1000 * STEP_SECONDS:.0f} ms step, `Q` = 200.", "",
-        "## Do the proof's assumptions hold?", "",
-        "| Assumption | Result | Worst case | How often |", "|---|---|---|---|",
-        f"| At most `a_max` arrivals per step | {verdict(worst('steps above a_max') == 0)} | "
-        f"{worst('most arrivals')} arrivals | {count('steps above a_max')} |",
-        f"| The chosen drain really happens | {verdict(worst('steps with missing') == 0)} | "
-        f"{worst('most missing')} packets too few | {count('steps with missing')} |",
-        f"| **Result: the backlog never exceeds `Q`** | {verdict(worst('steps over Q') == 0)} | "
-        f"{worst('over Q by')} packets over | {count('steps over Q')} |",
+        f"Every run was repeated with {len(SEEDS)} seeds. The bounds were fixed before running.", "",
+        f"## With the margins: {'PASS' if new['broken']['backlog'] == 0 else 'FAIL'}", "",
+        f"{steps:,} control steps, over all queues.", "",
+        "| What the proof says or assumes | Bound | Worst seen | Violations |", "|---|---|---|---|",
+        row("**The backlog never exceeds `Q`**", "backlog", START.Q, "packets"),
+        row("Backlog at a control step", "reading", expected, "packets"),
+        row("Arrivals per step", "arrivals", LIMITS.a_max, "packets"),
+        row("Drain missing beyond the allowed loss", "missing drain", 0, "packets"),
+        row("Step longer or shorter than 150 ms", "step slip", margins.STEP_SLIP, "ms"),
+        row("From reading to new drain applied", "apply delay", margins.APPLY_DELAY, "ms"),
         "", "## Each run", "",
-        "Margin is how far the backlog went above the model's worst case for that step.",
-        "`Q` would have to be set at least that much lower than the real limit.",
-        "The four stress runs always drain as little as the safety rule allows.", "",
-        "| Run | Most arrivals | Most missing drain | Over `Q` by | Steps over `Q` | Margin needed |",
-        "|---|---|---|---|---|---|",
-        *[f"| {name} | {c['most arrivals']} | {c['most missing']} | {c['over Q by']} | "
-          f"{c['steps over Q']} of {c['steps']} | {c['margin']} |" for name, c in checks.items()],
-        "", "## Timing", "",
-        f"- Step length: {min(c['shortest step'] for c in every):.1f} to "
-        f"{max(c['longest step'] for c in every):.1f} ms, instead of 150.",
-        f"- Reading the queues: typically {reading[len(reading) // 2]:.1f} ms, at most {reading[-1]:.1f} ms.",
-        f"- From reading to the new drain being applied: typically {applying[len(applying) // 2]:.1f} ms, "
-        f"at most {applying[-1]:.1f} ms.",
-        "- From applied to packets leaving at the new rate, by the drain before the change:",
-        *[f"  - {slow} per step: typically {sorted(d)[len(d) // 2]:.0f} ms, at most {max(d):.0f} ms"
-          for slow, d in delays.items()],
-        "", "## KPIs in the four scenarios", "",
-        "| Scenario | p95 latency | Loss | Reserved capacity | Proposals accepted |", "|---|---|---|---|---|"]
-    for name in SCENARIOS:
-        latency, loss, reserved = kpis(raw[name])
-        decisions = raw[name]["decisions"]
-        lines.append(f"| {name} | {latency} ms | {loss:.1f}% | {reserved:.1f} packets/step | "
-                     f"{decisions.count('accepted')} of {len(decisions)} |")
-    drops = sum(c["switch drops"] for c in every)
-    lines += ["", f"Packets dropped by the switch queues themselves, over all runs: {drops}."]
+        "The control is the setup before the fixes. It is expected to fail.", "",
+        "| Run | Setup | Highest backlog | Steps over `Q` | Highest at a control step |",
+        "|---|---|---|---|---|",
+        *[f"| {name} | {setup} | {c['worst']['backlog']} | "
+          f"{c['broken']['backlog']} of {c['broken']['steps']:,} | {c['worst']['reading']} |"
+          for (name, setup), c in groups.items()],
+        "", "## How late a queue speeds up", "",
+        *[f"- From {slow} packets per step: typically {sorted(d)[len(d) // 2]:.0f} ms, "
+          f"at most {max(d):.0f} ms" for slow, d in delays.items()],
+        "", "## What the margins cost", "",
+        "Simulated on the same traffic, with the scripted loops.", "",
+        "| Scenario | Reserved before | Reserved now | Loss before | Loss now |", "|---|---|---|---|---|",
+        *cost_of_margins(), "",
+        "p95 latency measured with the margins: " +
+        ", ".join(f"{name} {percentile(counts, 0.95)} ms" for name, counts in latencies.items()) + ".", "",
+        "Slow loop proposals: " + ", ".join(f"{n} {reason}" for reason, n in decisions.most_common()) + ".",
+        f"Packets dropped by the switch queues themselves: {new['broken']['switch drops']}.",
+    ]
     Path("results/emulation.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 

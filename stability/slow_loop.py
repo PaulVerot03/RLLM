@@ -20,6 +20,7 @@ class Telemetry:
     limits: Limits
     rule_explanation: str
     last_outcome: str
+    lowest_s_min: int = 1  # the lowest the rule accepts
 
 
 @dataclass(frozen=True)
@@ -30,8 +31,8 @@ class Answer:
 
 def scripted(telemetry: Telemetry) -> Answer:
     """Set s_min to the quietest recent step, so the preset levels cover the
-    traffic actually seen. It ignores the safety rule on purpose."""
-    quietest = max(1, min(telemetry.arrivals))
+    traffic actually seen. Of the safety rule it only knows the lowest s_min."""
+    quietest = max(telemetry.lowest_s_min, min(telemetry.arrivals))
     text = json.dumps({
         "reasoning": f"quietest recent step had {quietest} arrivals",
         "proposed_changes": {"s_min": quietest, "s_max": None, "Q": None},

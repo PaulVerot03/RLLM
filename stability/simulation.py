@@ -43,7 +43,7 @@ def run(offered_traffic: list[int], policy: Policy, rule, limits: Limits,
         if slow_loop and step > 0 and step % SLOW_LOOP_EVERY == 0:
             answer = slow_loop(Telemetry(
                 list(recent_arrivals), list(recent_backlogs), policy, limits,
-                rule.explanation.format(a_max=limits.a_max), last_outcome))
+                rule.explanation.format(a_max=limits.a_max), last_outcome, rule.lowest_s_min))
             result.answers.append(answer)
             # An answer slower than one slow-loop period is dropped as late.
             due = step + min(math.ceil(answer.seconds / STEP_SECONDS), SLOW_LOOP_EVERY - 1)
