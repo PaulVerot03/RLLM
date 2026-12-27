@@ -40,9 +40,9 @@ def review(proposal_json: str, current: Policy, backlog: int,
     if problem:
         return reject(problem)
 
-    # 3. Does the backlog that exists right now fit under the new Q?
-    if backlog > new.Q:
-        return reject("the current backlog is above the proposed Q")
+    # 3. Is the backlog that exists right now low enough for the new policy?
+    if backlog > rule.highest_start(new):
+        return reject("the current backlog is too high for the proposed Q")
 
     # 4. Would it have coped with recent traffic, draining as little as allowed?
     #    The proof covers this whenever arrivals respect a_max, so a failure

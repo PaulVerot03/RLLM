@@ -4,10 +4,10 @@ An IoT network that tunes itself, with a guarantee that it never lets a queue
 overflow as long as arrivals respect a known ceiling. A fast agent adjusts drain rates, a slow local LLM suggests better rules,
 and a small mechanical gate refuses any unsafe suggestion.
 
-**Status: milestone 3.** The safety rule is proven and holds in simulation. On an emulated
-network with real queues it held in the four scenarios but not under stress, because two
-of the proof's assumptions are not exact there: see [`docs/emulation.md`](docs/emulation.md).
-The fast agent is still a simple stand-in.
+**Status: milestone 3.** The safety rule is proven, and holds in simulation and on an
+emulated network with real queues. A first test there failed under stress, so the proof
+now includes the delays and bursts of a real network: see
+[`docs/emulation.md`](docs/emulation.md). The fast agent is still a simple stand-in.
 
 ## Run it
 
@@ -73,7 +73,8 @@ Read the files in this order.
 |---|---|
 | `queue_model.py` | The one equation |
 | `policy.py` | Limits, policy and proposal |
-| `rules.py` | The two safety rules |
+| `rules.py` | The two safety rules, and the one with margins for a real network |
+| `margins.py` | The size of those margins |
 | `fast_loop.py` | Drain levels and the enforced floor |
 | `gate.py` | Accept or reject a proposal |
 | `slow_loop.py` | What a slow loop receives and returns, and a scripted one |

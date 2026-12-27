@@ -21,7 +21,7 @@ TRIALS = 10  # per slow drain, on each of the four queues
 
 def main(output: str) -> None:
     rng = random.Random(0)
-    network = Network(a_max=100, first_drain=FAST_DRAIN)
+    network = Network(limiter_rate=100, first_drain=FAST_DRAIN)
     delays = {slow: [] for slow in SLOW_DRAINS}
     try:
         start = time.monotonic() + 1

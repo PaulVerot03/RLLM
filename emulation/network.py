@@ -10,15 +10,16 @@ The queues are Open vSwitch QoS queues, which are Linux HTB classes underneath.
 """
 
 import json
+import math
 import subprocess
 
 from mininet.net import Mininet
 from mininet.node import OVSSwitch
 
-from emulation.units import LIMITER_SHARE, PACKET_BYTES, bits_per_second, packets
+from emulation.units import LIMITER_BYTES, bits_per_second, packets
+from stability.margins import LIMITER_BURST
 
 NODES = 4
-LIMITER_BURST = 10  # packets a node may send at once before the limiter reacts
 LINK_BITS = 100_000_000
 SINK_PORT = f"s1-eth{NODES + 1}"
 
@@ -28,7 +29,8 @@ def run(*command: str) -> str:
 
 
 class Network:
-    def __init__(self, a_max: int, first_drain: int):
+    def __init__(self, limiter_rate: float, first_drain: int):
+        """`limiter_rate` is in packets per step."""
         self.net = Mininet(controller=None, switch=OVSSwitch, autoSetMacs=True, autoStaticArp=True)
         switch = self.net.addSwitch("s1", failMode="standalone")
         self.nodes = [self.net.addHost(f"n{i + 1}") for i in range(NODES)]
@@ -38,16 +40,18 @@ class Network:
             # Without this, hosts send small IPv6 packets of their own.
             host.cmd("sysctl -w net.ipv6.conf.all.disable_ipv6=1")
         self.net.start()
-        self.add_limiters(a_max)
+        self.add_limiters(limiter_rate)
         self.add_queues(first_drain)
 
-    def add_limiters(self, a_max: int) -> None:
-        rate = bits_per_second(a_max) * LIMITER_SHARE
-        burst = LIMITER_BURST * PACKET_BYTES * 8 * LIMITER_SHARE
+    def add_limiters(self, packets_per_step: float) -> None:
+        """Round down, so the limiter never allows more than asked."""
+        rate = math.floor(bits_per_second(packets_per_step, LIMITER_BYTES) / 1000)
+        # Open vSwitch counts 1024 bits in a kilobit here, but 1000 for the rate.
+        burst = math.floor(LIMITER_BURST * LIMITER_BYTES * 8 / 1024)
         for i in range(NODES):
             run("ovs-vsctl", "set", "interface", f"s1-eth{i + 1}",
-                f"ingress_policing_rate={int(rate / 1000)}",
-                f"ingress_policing_burst={int(burst / 1000)}")
+                f"ingress_policing_rate={rate}",
+                f"ingress_policing_burst={burst}")
 
     def add_queues(self, drain: int) -> None:
         rate = bits_per_second(drain)

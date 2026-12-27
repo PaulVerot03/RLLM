@@ -16,41 +16,51 @@ Numbers: [`results/emulation.md`](../results/emulation.md).
 
 ## What we learned
 
-**In the four scenarios the backlog never passed `Q`. In the stress tests it did, by up
-to 82 packets.** The proof's algebra is not wrong: two of its assumptions do not hold
-exactly on a real queue.
+**With the safety margins, the backlog never passed `Q`, in any of 35 runs.** The worst
+was 115 packets for a limit of 200, over 87,860 control steps. The bound was written down
+before the runs, and every assumption behind it held in every step.
 
-1. **The limiter lets through more than `a_max` in some steps: up to 109 instead of
-   100.** It holds the right average, but after a pause it allows a burst of 10 packets
-   on top. Any limiter of this common type does this. Clocks also slip by a few
-   milliseconds, which moves a packet or two into the next step.
-2. **A new drain rate can start late.** The switch applies it in about 4 ms, but a queue
-   that was draining very slowly first waits for its next packet to be due at the *old*
-   rate. From 1 packet per step that takes up to a full step (148 ms). From 10 per step
-   it is at most 16 ms. This caused the worst case: a queue at rate 1 was told to speed
-   up, sent 1 packet instead of 111, and reached 282 with a limit of 200.
+**Without the margins, the same traffic still breaks the limit.** The old setup reached
+303 packets, and was over the limit in 456 of 7,980 steps of the hostile test. So the
+margins made the difference, not easier traffic.
 
-This can happen in normal use too. In "node failure" the scripted slow loop lowered
-`s_min` to 1 while a node was silent, and a later speed-up came 55 packets short. The
-backlog stayed under `Q` only because the queue was not nearly full.
+### Why the first version failed
 
-**The gate noticed the first problem by itself.** It refused 10 of 48 proposals because
-replaying recent traffic, which included steps above 100, would have passed `Q`.
+The first test showed two assumptions that do not hold exactly on a real queue:
 
-## What would make the guarantee hold
+1. **The limiter let a burst through.** It held the right average, but after a pause it
+   allowed 10 packets on top.
+2. **A new drain rate could start late.** A queue first sends its next packet at the *old*
+   rate. From 1 packet per step that takes up to a full step (151 ms). From 10 per step it
+   is at most 16 ms.
 
-These changes are proposals. They are **not made or tested yet**.
+### What we changed
 
 | Change | Why |
 |---|---|
-| Set the limiter so that its rate *plus* its burst stays within `a_max` | Then arrivals per step stay within what the proof assumes, apart from clock slips |
-| Never allow `s_min` below 10 | Keeps the late start to about a tenth of a step |
-| Give the rule a `Q` lower than the real limit | Absorbs what remains. With `s_min` = 10 the worst seen was 12 packets, so 188 instead of 200 |
+| The limiter's rate *plus* its burst stays within `a_max` | Arrivals per step stay within what the proof assumes |
+| The gate refuses `s_min` below 10 | Keeps the late start short |
+| The rule aims below the real `Q` | Absorbs what remains |
 
-With `s_min` = 1 the margin would have to be 110 packets. `Q` would then be 90, below
-`a_max`, which the rule does not allow. So the `s_min` limit is needed, not optional.
-The margins are the worst seen in these runs, not proven limits. The proof should be
-extended with a late start and a burst before claiming the guarantee for a real network.
+The size of each margin is derived in [`proof.md`](proof.md), not fitted to these results.
+
+### What it costs
+
+- **Reserved capacity: almost nothing.** On average 55.5 packets per step instead of 55.9.
+- **More packets refused at the entrance: 3.6% instead of 1.6% on average**, and 7.7%
+  instead of 2.4% in the worst scenario. The limiter must be slower to leave room for its
+  burst: 84 packets per step instead of 100.
+
+These figures are simulated on the same traffic, with the scripted loops.
+
+### How to read this result
+
+- **The bound is cautious.** It assumes that every delay is at its worst, in every step.
+  That never happened, so the backlog stayed far below 200. The margins could perhaps be
+  smaller, but only with a better argument, not because this test went well.
+- **It is not proof that a computer is never late.** The slowest rate change took 17.1 ms
+  of the 20 ms allowed. A busier machine could exceed that, and the proof would then say
+  nothing about that moment.
 
 ## How to run it
 
@@ -58,7 +68,7 @@ extended with a late start and a burst before claiming the guarantee for a real 
 ./run_emulation.sh
 ```
 
-It takes about four minutes and asks for the server's root password, because Open
+It takes about 17 minutes and asks for the server's root password, because Open
 vSwitch and Mininet need root. First install the packages on the server, once:
 
 ```
@@ -75,9 +85,11 @@ the run ends.
 
 - **Four scenarios**, with the scripted fast and slow loops. They use every 5th step of
   the simulated traffic, so 10 minutes fit in 2 with the same shape.
-- **Four stress tests**, 1 minute each. Every node sends more than allowed, with or
-  without pauses, and the fast loop always drains as little as the rule permits. This is
-  where a weakness shows.
+- **Three stress tests**, 1 minute each. Every node sends more than allowed, and the fast
+  loop always drains as little as the rule permits. "Late start" is aimed at the weak
+  point: silence until the queue drains slowly, then a flood.
+- **The control**: two of the stress tests with the old setup, which should fail.
+- Each of these is repeated with 5 seeds, 45 runs in all.
 - **A drain delay test**, which times how soon a queue really speeds up.
 
 ## Units
@@ -88,7 +100,7 @@ the 14-byte Ethernet header, but its queues do. Ignoring that lets 1.4% too much
 
 ## Limits of this test
 
-- One run of each kind, on one machine. Hosts are emulated: no radio, no ESP32.
+- One machine, and short runs. Hosts are emulated: no radio, no ESP32.
 - The backlog is read about every 10 ms, so a shorter peak could be missed.
 - The control loop talks to the switch directly. An OpenFlow controller such as os-ken
   is not used yet, and would probably add delay.
