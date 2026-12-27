@@ -6,7 +6,8 @@ from collections import Counter, deque
 from dataclasses import dataclass, field
 
 from stability import gate
-from stability.fast_loop import choose_level, safe_drain
+from stability.costs import price_at
+from stability.fast_loop import Observation, drain_levels, safe_drain, scripted_agent
 from stability.policy import Limits, Policy
 from stability.queue_model import next_backlog
 from stability.slow_loop import Answer, Telemetry
@@ -23,16 +24,18 @@ class Result:
     offered: int = 0
     limiter_drops: int = 0
     violations: int = 0
+    corrections: int = 0  # steps where the safety floor raised the agent's choice
     answers: list[Answer] = field(default_factory=list)
     decisions: list[gate.Decision] = field(default_factory=list)  # one per answer
     gate_seconds: float = 0.0
 
 
 def run(offered_traffic: list[int], policy: Policy, rule, limits: Limits,
-        slow_loop=None) -> Result:
-    """`slow_loop` is a function from Telemetry to Answer, or None to keep `policy`."""
+        slow_loop=None, agent=scripted_agent) -> Result:
+    """`slow_loop` is a function from Telemetry to Answer, or None to keep `policy`.
+    `agent` is the fast loop: a function from Observation and Policy to a level."""
     result = Result()
-    backlog = 0
+    backlog, arrivals, drain = 0, 0, policy.s_min
     waiting = deque()  # [arrival step, packets], oldest first
     recent_arrivals = deque(maxlen=SLOW_LOOP_EVERY)
     recent_backlogs = deque(maxlen=SLOW_LOOP_EVERY)
@@ -56,8 +59,9 @@ def run(offered_traffic: list[int], policy: Policy, rule, limits: Limits,
             last_outcome = decision.reason
 
         # 1. choose the drain, 2. packets leave, 3. packets arrive
-        wanted = choose_level(backlog, policy)
+        wanted = agent(Observation(backlog, arrivals, drain, price_at(step)), policy)
         drain = safe_drain(wanted, backlog, policy, rule, limits)
+        result.corrections += drain != drain_levels(policy)[wanted]
         record_departures(waiting, drain, step, result.delays)
         arrivals = min(offered, limits.a_max)  # the upstream limiter
         backlog = next_backlog(backlog, drain, arrivals)

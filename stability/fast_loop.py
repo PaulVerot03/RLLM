@@ -1,12 +1,25 @@
 """The fast loop: choose one of a few preset drain levels at every step.
 
-`choose_level` is a simple stand-in for the PPO agent of a later milestone.
+An agent is a function: Observation and Policy in, level number out. `scripted_agent`
+is a simple one; learning/ trains another with PPO.
 `safe_drain` is permanent: whatever the agent asks for, it enforces the floor.
 """
+
+from dataclasses import dataclass
 
 from stability.policy import Limits, Policy
 
 LEVEL_COUNT = 10
+
+
+@dataclass(frozen=True)
+class Observation:
+    """What an agent sees of its queue at the start of a step."""
+
+    backlog: int
+    arrivals: int    # in the last step
+    last_drain: int
+    price: float     # of reserving one packet of capacity, now
 
 
 def drain_levels(policy: Policy) -> list[int]:
@@ -28,6 +41,10 @@ def choose_level(backlog: int, policy: Policy) -> int:
         if level >= backlog:
             return number
     return len(levels) - 1
+
+
+def scripted_agent(seen: Observation, policy: Policy) -> int:
+    return choose_level(seen.backlog, policy)
 
 
 def safe_drain(wanted: int, backlog: int, policy: Policy, rule, limits: Limits) -> int:
