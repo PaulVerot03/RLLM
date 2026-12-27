@@ -186,4 +186,4 @@ control step, and at most 94 packets arrived in a step. See [`emulation.md`](emu
 | A real machine keeps within those budgets | **Assumed**, and measured in every run. See [`emulation.md`](emulation.md) |
 | Real radios and ESP32 nodes behave like the model | **Not tested yet** (milestone 5) |
 | The LLM makes good choices | Measured in `results/llm_*.md`. Safety does not depend on it |
-| The PPO agent makes good choices | **Not tested yet** (milestone 4). Safety does not depend on it |
+| The PPO agent makes good choices | Measured in [`ppo.md`](ppo.md): no better than the script. Safety does not depend on it |

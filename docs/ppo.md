@@ -1,5 +1,7 @@
 # The learning fast loop (PPO)
 
+**Result: PPO is safe here, but not worth using. It does not beat the scripted loop.**
+
 The fast loop picks one of 10 preset drain levels at every step. So far a simple script
 did this. Here an agent learns to do it. **Safety does not depend on it:** `safe_drain`
 raises any choice that is too low, exactly as before, and the gate is unchanged.
@@ -31,7 +33,7 @@ prices were fixed in an earlier study, before any result, and have not been tune
 Other assumptions: the policy stays fixed at `s_min = 10`, `s_max = 200`, `Q = 200`. The
 limiter passes at most 84 packets per step, as the safety margins require.
 
-## The comparison, written before training
+## The plan, written before training
 
 Numbers: [`results/ppo.md`](../results/ppo.md).
 
@@ -53,3 +55,48 @@ fixed policy and the table, which are simpler.
 traffic made with seeds 1000 to 1019, and are tested on seeds 0 to 4. Settings are the
 library's defaults, except: 16 queues at a time, 256 steps per batch from each, a discount of
 0.95, and episodes of 500 steps. They will not be changed after seeing test results.
+
+## Results
+
+| Fast loop | Mean cost | Against scripted |
+|---|---|---|
+| Random choices | 117.74 | +58.9% |
+| **PPO, mean of 5 agents** | **74.69 ± 0.88** | **+0.8%** |
+| Scripted agent | 74.09 | |
+| Best fixed policy | 73.45 | -0.9% |
+| Lookup table | 73.01 | -1.4% |
+| Planner that knows the future | 72.88 | -1.6% |
+
+- **Only 1 of 5 agents beat the scripted agent, by 0.2%.** The worst was 2.8% more
+  expensive. None beat the best fixed policy or the lookup table.
+- **The agents did learn.** Random choices cost 59% more than the script. PPO closed that
+  gap from nothing, but not the last percent.
+- **Safety never depended on it.** No step went over `Q`, during learning or testing. The
+  highest backlog was 108 of 200, even with random choices.
+- **`safe_drain` was needed.** It raised 20% of random choices and 2 to 5% of choices during
+  learning. Of the trained agents' choices, it raised none for three agents, 0.05% for
+  one and 1.1% for the worst.
+
+**What this means.** With one queue and this cost, the best action depends almost only on
+the backlog and the price. That is a small table, which can be computed exactly and read by
+a person. Learning would need a problem where the table becomes too large or the traffic
+model is unknown, such as queues that share one link.
+
+## Limits
+
+- Simulation only, with made-up traffic. Training and test traffic are different, but come
+  from the same four scenarios.
+- One set of training settings, chosen in advance. Others might do better. They were not
+  tried, because choosing them by test results would make the comparison unfair, and at
+  most 1.6% could be gained.
+- The "random choices" row was added after the first results, only to show the scale.
+
+## How to run it
+
+```
+./run_ppo.sh
+```
+
+It trains the 5 agents on this computer's processor and takes about five minutes. The
+trained agents are in `results/ppo/`. In the code, read `learning/setup.py`, then
+`environment.py`, `train.py`, `references.py` and `compare.py`.

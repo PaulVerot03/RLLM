@@ -4,10 +4,10 @@ An IoT network that tunes itself, with a guarantee that it never lets a queue
 overflow as long as arrivals respect a known ceiling. A fast agent adjusts drain rates, a slow local LLM suggests better rules,
 and a small mechanical gate refuses any unsafe suggestion.
 
-**Status: milestone 3.** The safety rule is proven, and holds in simulation and on an
-emulated network with real queues. A first test there failed under stress, so the proof
-now includes the delays and bursts of a real network: see
-[`docs/emulation.md`](docs/emulation.md). The fast agent is still a simple stand-in.
+**Status: milestone 4.** The safety rule is proven, and holds in simulation and on an
+emulated network with real queues ([`docs/emulation.md`](docs/emulation.md)). A fast agent
+trained with PPO is safe but does not beat the simple script, so the script stays the
+default ([`docs/ppo.md`](docs/ppo.md)).
 
 ## Run it
 
@@ -24,6 +24,9 @@ then run `./run_llm.sh`. It writes a report for that machine, such as
 [`results/llm_laptop-nvidia-t500-4gb.md`](results/llm_laptop-nvidia-t500-4gb.md), and
 logs every model answer in a `.jsonl` file beside it.
 What the results mean: [`docs/llm-findings.md`](docs/llm-findings.md).
+
+To train the learning fast agent and compare it, run `./run_ppo.sh`. It writes
+[`results/ppo.md`](results/ppo.md).
 
 To test on real Linux queues, run `./run_emulation.sh`. It writes
 [`results/emulation.md`](results/emulation.md).
@@ -82,7 +85,9 @@ Read the files in this order.
 | `scenarios.py` | The four traffic patterns |
 | `simulation.py` | Puts it all together |
 | `kpis.py` | Latency, loss, goodput, cost, recovery |
+| `costs.py` | The cost that the learning agent tries to lower |
 
+The learning fast agent is in `learning/`: read `setup.py`, then `environment.py`.
 The emulated network is in `emulation/`: read `network.py`, then `control_loop.py`.
 
 Tests are in `tests/`. `test_known_flaws.py` reproduces the flaws found in the first
