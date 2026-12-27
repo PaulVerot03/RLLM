@@ -14,6 +14,7 @@ small service. Without it, the page still works and shows recorded answers.
 | `page.html`, `style.css`, `app.js` | The page: text, looks, and what happens when you click |
 | `engine.js` | The volcano and the factory, the safety floor, and the gate |
 | `rl.js`, `rlview.js` | The trained agents and their queue, and the part of the page that shows them |
+| `mesh.js`, `meshview.js` | The sensor mesh with rerouting, and the part of the page that shows it |
 | `agents.py` | Collects the five trained agents from `results/ppo/` into `agents.json` |
 | `policy.json` | Every setting, its range and its explanation. The page and the LLM both use it |
 | `intent.py` | The service between the page and the LLM |

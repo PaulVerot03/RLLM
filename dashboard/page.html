@@ -7,7 +7,7 @@
 <header class="wrap">
 <h1>Tell an IoT network what you want</h1>
 <p class="lead">Type a goal. A language model (LLM) turns it into settings, a safety gate checks them, and you see what changes. The network is a simulation that runs in your browser. The LLM is real.</p>
-<nav aria-label="Sections"><a href="#goal">Give a goal</a><a href="#network">Watch the network</a><a href="#inside">Look inside</a><a href="#rl">Watch the RL agent</a><a href="#break">Try to break it</a><a href="#proof">Why it is safe</a><a href="#results">What we found</a><a href="#words">Words and sources</a></nav>
+<nav aria-label="Sections"><a href="#goal">Give a goal</a><a href="#network">Watch the network</a><a href="#inside">Look inside</a><a href="#mesh">Reroute a mesh</a><a href="#rl">Watch the RL agent</a><a href="#break">Try to break it</a><a href="#proof">Why it is safe</a><a href="#results">What we found</a><a href="#words">Words and sources</a></nav>
 </header>
 <div class="bar"><div class="wrap">
 <button id="pick-volcano">Volcano</button><button id="pick-factory">Factory</button>
@@ -49,6 +49,20 @@
 
 <h3 style="margin-top:36px">What just happened</h3>
 <ul id="feed"></ul>
+
+<h2 id="mesh">Reroute around an overloaded link</h2>
+<span class="tag live">Live simulation in your browser</span>
+<p class="lead">Real sensors often form a mesh: they pass each other's data on towards the gateway. That adds a second kind of action. Besides how fast to send, each sensor can choose which way to send, again every second.</p>
+<p>Both meshes below get exactly the same traffic, and one link has become slow. <b>Click a link</b> in either drawing to slow it down, click again to break it, and once more to repair it.</p>
+<div id="mesh-panel">
+<div class="rlbar"><button class="go" id="mesh-erupt"></button><button id="mesh-break">Break the busiest link</button><button id="mesh-repair">Repair all links</button><button id="mesh-play">Pause</button>
+<label>Speed <select id="mesh-speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="20">20×</option></select></label><span id="mesh-now"></span></div>
+<div class="two" id="mesh-nets"></div>
+<div class="key"><span><i style="background:var(--other)"></i>Packets on the link. Thicker means more</span><span><i style="background:var(--crit)"></i>Link is full</span><span><i style="background:repeating-linear-gradient(90deg,var(--soft) 0 6px,transparent 6px 10px)"></i>Slowed to 20%</span><span><i style="background:repeating-linear-gradient(90deg,var(--bad) 0 2px,transparent 2px 7px)"></i>Broken</span><span>Numbers in the circles: packets waiting, of 120 at most</span></div>
+<table id="mesh-scores"></table>
+<div class="two" style="margin-top:24px"><section><h3>Hardware, and choices</h3><p><b>Hardware:</b> how fast each link is, how much a radio can send and receive (100 packets per second), and how much memory a node has. No setting changes these.</p><p><b>Choices:</b> which neighbors a node sends to, how much goes to each, and which data goes first.</p><p>The detour rule is simple: use the usual link, and send only what doesn't fit another way. It uses no AI. The LLM and the RL agent don't control the mesh yet.</p></section>
+<section><h3>Why no node can overflow</h3><p><b>Room first.</b> A node is never sent more packets than it had free places when the second began. Its own sensors fill what is left. So it never holds more than 120, whatever the routing does. Choose “Random choices” to test it.</p><p><b>Only downhill.</b> Packets only move closer to the gateway, or to an equally close node with a lower number, so they can't go round in circles. After a break, distances change, and a packet may visit a node a second time.</p><p class="small">When the mesh is full, data is dropped at the sensor that made it. Link speeds and memory are assumed values. Neighbors are assumed to use different radio channels: if all share one crowded channel, going around helps little or not at all.</p></section></div>
+</div>
 
 <h2 id="rl">Watch the RL agent decide</h2>
 <span class="tag live">Real trained agent, simulated queue</span>
@@ -100,7 +114,7 @@
 <section><h3>What is real here, and what is not</h3>
 <ul><li><b>Real:</b> the LLM, its answers, the gate, the safety rule, and the tests on Linux queues.</li>
 <li><b>Simulated:</b> the volcano, the factory, their sensors and the radio link.</li>
-<li><b>Not included:</b> lost radio signals, routing between sensors, empty batteries, and the small messages that sensors use to agree on an event.</li>
+<li><b>Not included:</b> lost radio signals, routing in the volcano and factory above (the mesh is a separate simulation), empty batteries, and the small messages that sensors use to agree on an event.</li>
 <li><b>Simplified:</b> the live network decides once per second. Our tests on Linux queues did so every 150 ms, with extra safety margins that this page leaves out.</li>
 <li><b>Not tested together:</b> the LLM and the trained RL agent. You can combine them here (choose the RL agent as the fast loop, then give a goal), but our experiments never did.</li>
 <li>The factory case is for monitoring. It is not meant for safety control.</li></ul>
@@ -123,5 +137,9 @@ const TRAINED = /*TRAINED*/;
 { // a block, so that names here do not clash with the browser's own
 /*APP*/
 /*RLVIEW*/
+{ // the mesh has its own Q and its own clock
+/*MESH*/
+/*MESHVIEW*/
+}
 }
 </script></body></html>
