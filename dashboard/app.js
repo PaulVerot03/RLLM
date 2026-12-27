@@ -208,7 +208,7 @@ function consider(goal, answer) {
     h('details', {}, h('summary', {}, 'Exact answer'), h('pre', {}, p ? JSON.stringify(p, null, 1) : answer.text)));
   const steps = wants.length && Array.isArray(answer.steps) ? answer.steps : [];
   fill('step3', steps.length ? h('ol', {}, steps.map(x => h('li', {}, String(x)))) : h('p', {}, wants.length ? 'It gave no explanation this time.' : 'Nothing changes, so there is nothing to explain.'),
-    steps.length && h('p', { className: 'small' }, 'These are the LLM\'s own words, written right after its choice, when we asked it why. In our test, about one explanation in three contained a mistake, and it never admitted a wrong choice. Trust “What it really does” above: we wrote that ourselves. ', h('a', { href: '#reasoning' }, 'Why we don\'t let it think aloud first'), '.'));
+    steps.length && h('p', { className: 'small' }, 'These are the LLM\'s own words, written right after its choice, when we asked it why. In our test, about one explanation in three contained a mistake, and it never admitted a wrong choice. Trust “What it really does” in step 2: we wrote that ourselves. ', h('a', { href: '#reasoning' }, 'Why we don\'t let it think aloud first'), '.'));
   if (p && !wants.length) { fill('step4', h('p', { className: 'verdict' }, 'Nothing to decide'), h('p', {}, 'The settings stay as they are.')); fill('step5', h('p', {}, 'No effect.')); S.offers.unshift({ goal, result: 'no change' }); note('The LLM proposed no change.'); return draw() }
   const before = S.policy, v = judge(answer.text);
   fill('step4', h('p', { className: 'verdict ' + (v.accepted ? 'ok' : 'no') }, v.accepted ? '✓ Accepted' : '✗ Refused'),
