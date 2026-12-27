@@ -1,1 +1,81 @@
 # RLLM
+
+An IoT network that tunes itself, with a guarantee that it never lets a queue
+overflow as long as arrivals respect a known ceiling. A fast agent adjusts drain rates, a slow local LLM suggests better rules,
+and a small mechanical gate refuses any unsafe suggestion.
+
+**Status: milestone 1, the stability core.** It is a simulation. The agent and the LLM
+are simple scripted stand-ins, and there is no real network yet.
+
+## Run it
+
+```
+./run.sh
+```
+
+This runs the tests and the four traffic scenarios, then writes
+[`results/report.md`](results/report.md). It was tested with Python 3.14. The first run
+creates `.venv` and installs the only dependency, Pydantic.
+
+## How it works
+
+```
+   traffic -> limiter -> QUEUE -> drained packets
+                         |   ^
+                 backlog |   | drain, never below the floor
+                         v   |
+                       FAST LOOP  (every 150 ms)
+                             ^
+                             | policy: s_min, s_max, Q
+                           GATE  -- unsafe? keep the old policy
+                             ^
+                             | proposal
+                       SLOW LOOP  (every 30 s)
+```
+
+- **Limiter:** never lets more than `a_max` packets into the queue in one step.
+- **Policy:** the slowest and fastest drain allowed, and the backlog limit `Q`.
+- **Fast loop:** picks one of 10 preset drain levels. `safe_drain` raises the choice if
+  it is below the safety floor.
+- **Slow loop:** proposes policy changes. It is never trusted.
+- **Gate:** checks the format, the safety rule, the current backlog, and a replay of
+  recent traffic. All must pass.
+
+## The two safety rules
+
+| | Original | Backlog |
+|---|---|---|
+| Drain at least | `a_max`, always | `q + a_max - Q`: more as the queue fills |
+| Backlog stays under `Q` | Yes, proven | Yes, proven |
+| The fast loop's choice matters | No: from an empty queue, the backlog is the same whatever it does | Yes |
+
+Both use the same small interface in `stability/rules.py`, so switching is one word.
+The proofs, assumptions and limits are in [`docs/proof.md`](docs/proof.md).
+
+## Where things are
+
+Read the files in this order.
+
+| File in `stability/` | Purpose |
+|---|---|
+| `queue_model.py` | The one equation |
+| `policy.py` | Limits, policy and proposal |
+| `rules.py` | The two safety rules |
+| `fast_loop.py` | Drain levels and the enforced floor |
+| `gate.py` | Accept or reject a proposal |
+| `slow_loop.py` | Stand-in for the LLM |
+| `scenarios.py` | The four traffic patterns |
+| `simulation.py` | Puts it all together |
+| `kpis.py` | Latency, loss, goodput, cost, recovery |
+
+Tests are in `tests/`. `test_known_flaws.py` reproduces the flaws found in the first
+design.
+
+## What the simulation cannot tell you
+
+- **Latency is counted in whole steps.** A packet that waits 20 ms or 140 ms counts as
+  one step, so a slower drain may add real delay that these results do not show.
+- **Traffic is made up**, and amounts are packets, not bytes. Goodput is therefore in
+  packets per second, not Mbit/s.
+- **Cost means reserved capacity.** Energy and changing prices are not modelled.
+- **Each queue has a fixed share of the link.** Queues do not lend capacity to each other.
