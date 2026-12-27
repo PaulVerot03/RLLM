@@ -1,16 +1,39 @@
-"""The slow loop: a scripted stand-in for the LLM of milestone 2.
+"""The slow loop's scripted version, and the messages every slow loop uses.
 
-It suggests lowering or raising s_min to the quietest recent step, so the
-preset levels cover the traffic actually seen. It does not know the safety
-rule: the gate alone decides whether the idea is acceptable.
+A slow loop is a function: Telemetry in, Answer out. It can only suggest. The
+gate alone decides, so a wrong, late or missing answer never changes the policy.
 """
 
 import json
+from dataclasses import dataclass
+
+from stability.policy import Limits, Policy
 
 
-def propose(recent_arrivals: list[int]) -> str:
-    quietest = max(1, min(recent_arrivals))
-    return json.dumps({
+@dataclass(frozen=True)
+class Telemetry:
+    """What a slow loop may look at: the last window of one queue."""
+
+    arrivals: list[int]
+    backlogs: list[int]
+    policy: Policy
+    limits: Limits
+    rule_explanation: str
+    last_outcome: str
+
+
+@dataclass(frozen=True)
+class Answer:
+    text: str | None  # None: no answer came back
+    seconds: float    # how long the answer took
+
+
+def scripted(telemetry: Telemetry) -> Answer:
+    """Set s_min to the quietest recent step, so the preset levels cover the
+    traffic actually seen. It ignores the safety rule on purpose."""
+    quietest = max(1, min(telemetry.arrivals))
+    text = json.dumps({
         "reasoning": f"quietest recent step had {quietest} arrivals",
         "proposed_changes": {"s_min": quietest, "s_max": None, "Q": None},
     })
+    return Answer(text, seconds=0.0)

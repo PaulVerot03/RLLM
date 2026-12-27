@@ -1,0 +1,7 @@
+# Copy this file to server/settings and fill it in. Git ignores server/settings.
+RLLM_SERVER=user@host
+RLLM_KEY=$HOME/.ssh/your_private_key
+# A public label for the results: describe the hardware, not the address. No spaces.
+RLLM_MACHINE=laptop-nvidia-t500-4gb
+# One or more Ollama model names, separated by spaces.
+RLLM_MODELS="qwen2.5:3b-instruct-q4_K_M qwen2.5:7b-instruct-q4_K_M"

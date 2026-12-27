@@ -4,8 +4,8 @@ An IoT network that tunes itself, with a guarantee that it never lets a queue
 overflow as long as arrivals respect a known ceiling. A fast agent adjusts drain rates, a slow local LLM suggests better rules,
 and a small mechanical gate refuses any unsafe suggestion.
 
-**Status: milestone 1, the stability core.** It is a simulation. The agent and the LLM
-are simple scripted stand-ins, and there is no real network yet.
+**Status: milestone 2.** The stability core is done, and a real local LLM can drive the
+slow loop. The network is still simulated, and the fast agent is a simple stand-in.
 
 ## Run it
 
@@ -16,6 +16,12 @@ are simple scripted stand-ins, and there is no real network yet.
 This runs the tests and the four traffic scenarios, then writes
 [`results/report.md`](results/report.md). It was tested with Python 3.14. The first run
 creates `.venv` and installs the only dependency, Pydantic.
+
+To compare real local models, set up the server ([`docs/server.md`](docs/server.md)),
+then run `./run_llm.sh`. It writes a report for that machine, such as
+[`results/llm_laptop-nvidia-t500-4gb.md`](results/llm_laptop-nvidia-t500-4gb.md), and
+logs every model answer in a `.jsonl` file beside it.
+What the results mean: [`docs/llm-findings.md`](docs/llm-findings.md).
 
 ## How it works
 
@@ -37,7 +43,8 @@ creates `.venv` and installs the only dependency, Pydantic.
 - **Policy:** the slowest and fastest drain allowed, and the backlog limit `Q`.
 - **Fast loop:** picks one of 10 preset drain levels. `safe_drain` raises the choice if
   it is below the safety floor.
-- **Slow loop:** proposes policy changes. It is never trusted.
+- **Slow loop:** proposes policy changes. It is never trusted: an invalid, late or
+  missing answer keeps the old policy.
 - **Gate:** checks the format, the safety rule, the current backlog, and a replay of
   recent traffic. All must pass.
 
@@ -49,7 +56,8 @@ creates `.venv` and installs the only dependency, Pydantic.
 | Backlog stays under `Q` | Yes, proven | Yes, proven |
 | The fast loop's choice matters | No: from an empty queue, the backlog is the same whatever it does | Yes |
 
-Both use the same small interface in `stability/rules.py`, so switching is one word.
+The project uses the backlog rule. The original stays available for comparison. Both
+use the same small interface in `stability/rules.py`, so switching is one word.
 The proofs, assumptions and limits are in [`docs/proof.md`](docs/proof.md).
 
 ## Where things are
@@ -63,7 +71,8 @@ Read the files in this order.
 | `rules.py` | The two safety rules |
 | `fast_loop.py` | Drain levels and the enforced floor |
 | `gate.py` | Accept or reject a proposal |
-| `slow_loop.py` | Stand-in for the LLM |
+| `slow_loop.py` | What a slow loop receives and returns, and a scripted one |
+| `llm_slow_loop.py` | The LLM version |
 | `scenarios.py` | The four traffic patterns |
 | `simulation.py` | Puts it all together |
 | `kpis.py` | Latency, loss, goodput, cost, recovery |
