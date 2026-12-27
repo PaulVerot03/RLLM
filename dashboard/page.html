@@ -32,6 +32,10 @@
 
 <h2 id="network">Watch the network</h2>
 <span class="tag live">Live simulation in your browser</span>
+<div id="ground-part"><div id="state" class="state"></div>
+<canvas id="mountain" role="img" aria-label="The volcano from the side, with 24 seismic sensors, 24 temperature sensors and the gateway"></canvas>
+<div class="key"><span><i class="tri c"></i>Seismic sensor that reports unusual shaking</span><span><i class="tri t"></i>Seismic sensor, normal</span><span><i class="round o"></i>Temperature sensor</span><span>The halo around a sensor shows how strongly it shakes now</span></div>
+<h4>Shaking in the last 10 minutes, average of all seismic sensors (1 = normal)</h4><canvas id="ground" data-plot role="img" aria-label="Shaking in the last 10 minutes"></canvas></div>
 <p class="story" id="story"></p>
 <div class="two" id="sides"></div>
 <div class="key" id="key"></div>
@@ -129,6 +133,7 @@
 <script>
 const POLICY = /*POLICY*/;
 const RECORDED = /*RECORDED*/;
+const SITES = /*SITES*/;
 const TRAINED = /*TRAINED*/;
 /*ENGINE*/
 /*RL*/
@@ -136,6 +141,7 @@ const TRAINED = /*TRAINED*/;
 <script>
 { // a block, so that names here do not clash with the browser's own
 /*APP*/
+/*MOUNTAIN*/
 /*RLVIEW*/
 { // the mesh has its own Q and its own clock
 /*MESH*/

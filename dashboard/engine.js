@@ -1,8 +1,8 @@
 // The simulation, the safety floor and the gate. No page code here, so check.mjs can test it.
 // The world and the rules are those of volcano.py and factory.py, one second at a time.
 
-const NODES = 8, SENSORS = 12, BLOCK = 9, MEMORY = 1200, PATIENCE = 5, BEFORE = 5, AFTER = 5;
-const ERUPTION = 1000, COPIES = 19, UPSET = 600, ALERTS = 350, MACHINES = 20, RECORDING = 1000;
+const NODES = SITES.seismic.length, SENSORS = SITES.temperature.length, BLOCK = 3, MEMORY = 1200, PATIENCE = 5, BEFORE = 5, AFTER = 5;
+const ERUPTION = 1000, STRENGTH = 10, COPIES = 10, UPSET = 600, ALERTS = 350, MACHINES = 20, RECORDING = 1000;
 const LEVELS = 10, BUFFER = 600;                 // BUFFER: packets that the gateway can hold
 
 const defaults = name => Object.fromEntries(Object.entries(POLICY[name]).map(([k, f]) => [k, f.default]));
@@ -82,31 +82,37 @@ class Link {
 
 // ---------- The volcano
 
+// How strongly each seismic sensor feels a source, by distance. Positions are a side view of the mountain, in sites.json.
+const nearness = ([x, y]) => SITES.seismic.map(([a, b]) => 1.8 / (1 + Math.hypot(a - x, b - y) / 250));
+const surface = x => 385 - 285 * Math.exp(-Math.max(0, Math.abs(x - 500) - 42) / 170);      // the mountain's outline
+const CRATER = nearness(SITES.vent), QUAKE = 60;                                            // a small earthquake fades within 60 s
+
 class VolcanoWorld {
   constructor(seed) {
     this.rng = random(seed); this.t = -1; this.events = []; this.steps = []; this.eruptionEnd = -1;
-    this.near = Array.from({ length: NODES }, () => 0.5 + this.rng.next());
     this.temperature = Array(SENSORS).fill(0);
   }
   get busy() { return this.t < this.eruptionEnd - 1 }
   trigger() { if (!this.busy) this.eruptionEnd = this.t + 1 + ERUPTION }
-  smallEvent(size) { this.events.push([this.t + 1, size]) }
+  smallEvent(size, at) {                                            // somewhere inside the mountain
+    const x = 100 + 800 * this.rng.next(), deep = surface(x) + 20, from = at ?? [x, deep + (390 - deep) * this.rng.next()];
+    this.events.push({ start: this.t + 1, size, from, near: nearness(from) });
+  }
   step({ strength, perDay, walking }) {
     const r = this.rng, t = ++this.t;
-    if (r.next() < perDay / 86400) this.events.push([t, r.lognormal(strength)]);
-    this.events = this.events.filter(e => t < e[0] + 60);
+    if (r.next() < perDay / 86400) { this.t--; this.smallEvent(r.lognormal(strength)); this.t++ }
+    this.events = this.events.filter(e => t < e.start + QUAKE);
     const eruption = t < this.eruptionEnd;
-    let power = eruption ? 10 : 0;
-    for (const [at, size] of this.events) power += size * Math.min((t - at) / 5, 1) * Math.exp(-Math.max(t - at - 5, 0) / 25);
+    for (const e of this.events) e.now = e.size * Math.min((t - e.start) / 5, 1) * Math.exp(-Math.max(t - e.start - 5, 0) / 25);
     for (let n = 0; n < NODES; n++) if (r.next() < walking / 3600) this.steps.push([t, n, r.lognormal(4)]);
     this.steps = this.steps.filter(s => t < s[0] + 10);
-    const shaking = this.near.map((near, n) => {
-      let level = 1 + power * near;
+    const felt = CRATER.map((near, n) => 1 + (eruption ? STRENGTH * near : 0) + this.events.reduce((a, e) => a + e.now * e.near[n], 0));
+    const shaking = felt.map((level, n) => {
       for (const s of this.steps) if (s[1] === n) level += s[2];
       return level * r.chi10() / 10;
     });
     this.temperature = this.temperature.map(x => x + r.normal() * (eruption ? 0.1 : 0.02));
-    return { shaking, temperature: this.temperature, main: eruption, event: eruption || this.events.length > 0, walking: this.steps.map(s => s[1]) };
+    return { shaking, ground: felt.reduce((a, x) => a + x) / NODES, temperature: this.temperature, main: eruption, quakes: this.events.map(e => ({ from: e.from, now: e.now })), left: this.eruptionEnd - t, event: eruption || this.events.length > 0, walking: this.steps.map(s => s[1]) };
   }
 }
 
@@ -238,7 +244,7 @@ function rehearse(name, situation, policy) {
   const steps = volcano ? 2400 : 1500, start = volcano ? 1200 : 300, rows = [];
   for (let t = 0; t < steps; t++) {
     if (t === start) world.trigger(situation);
-    if (volcano && SMALL[t]) world.smallEvent(SMALL[t] * situation.strength);
+    if (volcano && SMALL[t]) world.smallEvent(SMALL[t] * situation.strength, [380, 330]);
     const w = world.step(situation), o = system.step(w, policy, { link: situation.link });
     rows.push({ w, o, got: volcano ? 0 : o.admitted[0] });
     if (volcano) for (const s of o.sent) rows[s].got += o.admitted[0] / o.sent.length;

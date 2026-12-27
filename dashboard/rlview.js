@@ -50,7 +50,7 @@ function rlDraw() {
 
 // What the agent would choose for every length of the queue, with everything else as it is now.
 function rlCurve(price, seen) {
-  const { g, w, h: tall } = surface($('rl-curve')); if (!w) return;
+  const { g, w, h: tall } = surface2d($('rl-curve')); if (!w) return;
   const most = TRAINED.table['1.0'].length - 1, X = q => 44 + q / most * (w - 56), Y = i => tall - 30 - i / (LEVELS - 1) * (tall - 44), ink = paint('--ink'), soft = paint('--soft');
   g.fillStyle = soft; TRAINED.levels.forEach((v, i) => { g.fillText(v, 8, Y(i) + 4); g.globalAlpha = .25; g.fillRect(44, Y(i), w - 56, 1); g.globalAlpha = 1 });
   for (let q = 0; q <= most; q += 20) g.fillText(q, X(q) - 6, tall - 10);

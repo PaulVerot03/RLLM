@@ -18,7 +18,7 @@ const volcano = () => name === 'volcano', row = k => S.rows[k].at(-1), policyTex
 
 const CASES = {
 volcano: {
-  text: 'You run 20 battery-powered sensors on a volcano: 8 measure shaking and 12 measure temperature. They share one slow radio link. When the volcano erupts, they all want to talk at once.',
+  text: 'You run 48 battery-powered sensors on a volcano: 24 measure shaking and 24 measure temperature. They share one slow radio link. When the volcano erupts, they all want to talk at once.',
   start: 'Start an eruption', busy: 'Eruption under way', critical: 'Seismic data', other: 'Temperature data',
   situation: { strength: { label: 'Strength of small earthquakes', min: 1, max: 10, step: .5, value: 4, unit: '× normal shaking', why: 'Weak ones are hard to tell from noise.' },
     perDay: { label: 'Small earthquakes', min: 0, max: 600, step: 6, value: 174, unit: 'per day', why: 'The Reventador sensors saw 174 comparable ones in a day.' },
@@ -46,8 +46,8 @@ gate: { group: 'brain', trusted: true, title: 'Gate', line: () => `${S.accepted}
 settings: { group: 'brain', title: 'Settings in force', line: () => { const n = changed().length; return n ? `${n} changed from our rules` : 'Our rules' },
   what: 'The current settings of the network. Everything below follows them. "Our rules" are the simple rules that did best in our tests.', now: () => changed().length ? `Different from our rules: ${changed().map(k => `${POLICY[name][k].label.toLowerCase()} (${policyText(k, S.policy[k])})`).join(', ')}.` : 'All settings are at our rules.', side: 'settings' },
 sensors: { title: () => volcano() ? 'Sensors' : 'Devices', line: () => { const w = row('yours').w; return volcano() ? w.main ? 'Eruption: strong shaking' : w.event ? 'Small earthquake' : 'Quiet' : w.main ? `Upset: ${w.alerts} new alert${w.alerts === 1 ? '' : 's'}` : 'Normal readings' },
-  what: () => volcano() ? 'Eight sensors measure shaking and twelve measure temperature. Each seismic sensor compares the shaking now with its own long-term average, so it can tell an earthquake from its normal noise.' : 'A hundred devices send one reading per minute. During an upset they also send alerts, and the machines record their vibrations.',
-  now: () => { const { w, o } = row('yours'), n = volcano() && o.agree.filter(Boolean).length; return volcano() ? `${n} of 8 sensors report${n === 1 ? 's' : ''} unusual shaking.${w.walking.length ? ' Someone is walking near a sensor.' : ''}` : `${w.alerts} alert${w.alerts === 1 ? '' : 's'} and ${w.readings} reading${w.readings === 1 ? '' : 's'} this second.` },
+  what: () => volcano() ? '24 sensors measure shaking and 24 measure temperature. Each seismic sensor compares the shaking now with its own long-term average, so it can tell an earthquake from its normal noise.' : 'A hundred devices send one reading per minute. During an upset they also send alerts, and the machines record their vibrations.',
+  now: () => { const { w, o } = row('yours'), n = volcano() && o.agree.filter(Boolean).length; return volcano() ? `${n} of ${NODES} sensors report${n === 1 ? 's' : ''} unusual shaking.${w.walking.length ? ' Someone is walking near a sensor.' : ''}` : `${w.alerts} alert${w.alerts === 1 ? '' : 's'} and ${w.readings} reading${w.readings === 1 ? '' : 's'} this second.` },
   situation: true, chart: () => volcano() ? { draw: seismogram, tall: true, title: 'Shaking at each sensor, last 10 minutes', key: [['c', 'Sensor reports unusual shaking'], ['t', 'Normal']] }
     : { title: 'Alerts per second, last 10 minutes', stack: [[r => r.w.alerts, '--crit', 'alerts']], top: 8 } },
 filter: { title: 'Filter', line: () => { const o = row('yours').o; return volcano() ? o.sent.length ? `Seismic data on, ${o.offered[1]} temperature${o.offered[1] === 1 ? '' : 's'}` : `Seismic data off, ${o.offered[1]} temperature${o.offered[1] === 1 ? '' : 's'}` : `${o.uploading.filter(Boolean).length} machines uploading` },
@@ -77,7 +77,7 @@ hardware: { group: 'hard', title: 'Hardware limits: fixed, whatever anyone decid
 gateway: { title: 'Gateway', line: () => `${pct(live('yours').critical)} of ${volcano() ? 'event data' : 'alerts'}`,
   what: () => volcano() ? 'Receives the data and passes it to the scientists. What counts is how much of the shaking during real earthquakes arrived.' : 'Receives the data and passes it to the operators. What counts is that every alert arrived.',
   now: () => { const a = live('yours'), b = live('today'); return a.critical === null ? `There was no ${volcano() ? 'event' : 'alert'} in the last 10 minutes.` : `In the last 10 minutes, ${pct(a.critical)} of the ${volcano() ? 'shaking data from events' : 'alerts'} arrived. With today's network it would be ${pct(b.critical)}.` },
-  chart: () => volcano() ? { title: 'Shaking data received, per second of a real event', stack: [[r => r.w.event ? r.got : 0, '--crit', 'received'], [r => r.w.event ? 72 - r.got : 0, 'hatch', 'missing']] }
+  chart: () => volcano() ? { title: 'Shaking data received, per second of a real event', stack: [[r => r.w.event ? r.got : 0, '--crit', 'received'], [r => r.w.event ? NODES * BLOCK - r.got : 0, 'hatch', 'missing']] }
     : { title: 'Alerts received, per second', stack: [[r => r.got, '--crit', 'received'], [r => r.w.alerts - r.got, 'hatch', 'lost']], top: 8 } },
 };
 const LOAD = () => ({ stack: [[r => r.o.admitted[0], '--crit', CASES[name].critical.toLowerCase()], [r => r.o.admitted[1], '--other', 'others'], [r => dropped(r.o), 'hatch', 'dropped']], limit: r => r.o.link, limitName: 'link speed',
@@ -110,7 +110,7 @@ function begin(keep) {                                             // open with 
   for (let i = 0; i < 30; i++) step();
   refigure(); buildDetail(); draw();
 }
-function trigger() { if (!S.world.busy) { S.world.trigger(S.situation); note(volcano() ? 'The eruption starts.' : 'The upset starts: alerts come in, and the machines begin to upload.') } }
+function trigger() { if (!S.world.busy) { S.world.trigger(S.situation); note(volcano() ? 'The eruption starts, at the crater.' : 'The upset starts: alerts come in, and the machines begin to upload.') } }
 
 function step() {
   S.t++;
@@ -129,7 +129,7 @@ function watch(w, o) {                                             // write down
   const n = volcano() ? o.agree.filter(Boolean).length : 0;
   if (volcano()) {
     tell('event', w.event && !w.main, w.main ? null : 'A small earthquake begins.', null);
-    tell('found', o.detected && S.policy.seismic_sending === 'events_only', w.event ? `${n} of 8 sensors agree: event detected. Seismic sensors start to send.` : `False alarm: ${n} of 8 sensors agree, but there is no event. Seismic sensors start to send.`, 'No more unusual shaking. Seismic sensors stop sending.');
+    tell('found', o.detected && S.policy.seismic_sending === 'events_only', w.event ? `${n} of ${NODES} sensors agree: event detected. Seismic sensors start to send.` : `False alarm: ${n} of ${NODES} sensors agree, but there is no event. Seismic sensors start to send.`, 'No more unusual shaking. Seismic sensors stop sending.');
   }
   tell('main', w.main, null, volcano() ? 'The eruption is over.' : 'The upset is over.');
   tell('drops', dropped(o) > 0, 'The link is full. The limiter starts to drop packets.', null);
@@ -231,45 +231,56 @@ function consider(goal, answer) {
 
 // ---------- Drawing: scenes and charts
 
-const seismicAt = [[118,150],[160,112],[196,78],[262,78],[300,110],[340,146],[178,168],[284,168]];
-const heatAt = [[92,176],[136,182],[142,132],[176,136],[204,112],[214,150],[232,104],[250,142],[270,122],[312,140],[322,180],[364,176]];
 const dot = (x, y, cls, r) => `<circle class="${cls}" cx="${x}" cy="${y}" r="${r}" stroke-width="2.5"/>`;
-const scene = () => volcano() ? `<svg class="scene" viewBox="0 0 460 205" role="img" aria-label="Volcano with 8 seismic and 12 temperature sensors. Filled markers are sending.">
-  <rect width="460" height="205" fill="var(--sky)"/><g class="hot" fill="var(--rock)" opacity=".45"><circle cx="230" cy="34" r="17"/><circle cx="250" cy="20" r="21"/><circle cx="277" cy="13" r="15"/><circle cx="214" cy="19" r="13"/></g>
-  <path d="M20 205Q140 150 206 52L222 58 238 53 254 56Q320 150 440 205Z" fill="var(--rock)"/><path d="M238 53L254 56Q320 150 440 205H262Q270 120 238 53Z" fill="var(--rock2)"/>
-  <path class="hot" d="M210 53L222 58 238 53 251 56 246 66 240 98 232 72 222 92 217 66Z" fill="var(--crit)"/>${seismicAt.map(p => dot(...p, 's', 7)).join('')}${heatAt.map(p => dot(...p, 'h', 4.5)).join('')}</svg>`
+const lamps = (title, cls, count, shape) => `<p class="lamps"><span class="${cls}-text"></span></p><svg class="lamps" viewBox="0 0 ${count * 20} 20" role="img" aria-label="${title}">${Array.from({ length: count }, (_, i) => shape(i * 20 + 10)).join('')}</svg>`;
+const scene = () => volcano() ? lamps('Seismic sensors. Filled: sending.', 's', NODES, x => `<path class="s" d="M${x} 2.5L${x + 7.5} 16.5H${x - 7.5}Z" stroke-width="2"/>`) + lamps('Temperature sensors. Filled: sending.', 'h', SENSORS, x => dot(x, 10, 'h', 6.5))
 : `<svg class="scene" viewBox="0 0 460 205" role="img" aria-label="Factory with 20 machines. A filled light means that the machine is uploading.">
   <rect width="460" height="205" fill="var(--floor)"/><path d="M20 62V34l70-22v22l70-22v22l70-22v22l70-22v22l70-22v22l70-22v50Z" fill="var(--steel)"/>
   ${Array.from({ length: 20 }, (_, i) => { const x = 26 + i % 10 * 41.5, y = 76 + (i / 10 | 0) * 64; return `<rect x="${x}" y="${y}" width="34" height="44" rx="3" fill="var(--steel)"/><rect x="${x + 4}" y="${y + 26}" width="26" height="12" fill="var(--floor)"/>` + dot(x + 17, y + 13, 'h', 6) }).join('')}
   <g class="alarm" transform="translate(410 28)"><path d="M-12 14V2a12 12 0 0 1 24 0V14Z" fill="var(--crit)"/><rect x="-17" y="14" width="34" height="6" fill="var(--ink)"/></g></svg>`;
 
 let hover = null;
-function surface(c) {
+function surface2d(c) {
   const w = c.clientWidth, h = c.clientHeight, d = devicePixelRatio || 1, g = c.getContext('2d');
   if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d) }
-  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.font = '13px system-ui, sans-serif'; return { g, w, h };
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); labels.length = 0; g.font = '13px system-ui, sans-serif'; return { g, w, h };
 }
 function hatch(g) {
   const tile = document.createElement('canvas'); tile.width = tile.height = 6; const q = tile.getContext('2d');
   q.strokeStyle = paint('--ink'); q.lineWidth = 1.2; q.beginPath(); q.moveTo(0, 6); q.lineTo(6, 0); q.stroke(); return g.createPattern(tile, 'repeat');
 }
+// Marks when something happened, behind every chart.
+function bands(g, rows, X, h, ink) {
+  if (!rows[0].w) return;
+  const kind = r => r.w.main ? volcano() ? 'Eruption' : 'Upset' : r.w.event ? 'Small earthquake' : '';
+  for (let i = 0, j; i < rows.length; i = j) {
+    for (j = i; j < rows.length && kind(rows[j]) === kind(rows[i]);) j++;
+    const text = kind(rows[i]), x = X(i), wide = X(j) - x; if (!text) continue;
+    g.globalAlpha = rows[i].w.main ? .2 : .11; g.fillStyle = paint('--crit'); g.fillRect(x, 0, wide, h); g.globalAlpha = 1;
+    if (rows[i].w.main) g.fillRect(x, 0, 2, h);
+    if (g.measureText(text).width + 12 < wide) labels.push([g, text, x + 7, ink]);
+  }
+}
+const labels = [];
 function plot(c, spec, rows) {
-  const { g, w, h } = surface(c); if (!w) return;
+  const { g, w, h } = surface2d(c); if (!w) return;
   const n = rows.length, bar = w / (spec.window ?? WINDOW), X = i => w - (n - i) * bar, ink = paint('--ink'), stack = spec.stack ?? [], lines = spec.lines ?? [];
   const highs = rows.map(r => Math.max(stack.reduce((a, s) => a + s[0](r), 0), ...lines.map(l => l[0](r)), spec.limit?.(r) ?? -Infinity)), lows = spec.fit ? rows.map(r => Math.min(...lines.map(l => l[0](r)))) : [0];
   const span = spec.fit ? Math.max(2, Math.max(...highs) - Math.min(...lows)) : 0, low = spec.fit ? Math.min(...lows) - span * .1 : 0, top = spec.top ? Math.max(spec.top, ...highs) : spec.fit ? low + span * 1.35 : Math.max(10, ...highs) * 1.2;
   const y = v => h - 2 - (v - low) / (top - low) * (h - 4), colours = Object.fromEntries([...stack, ...lines].map(s => [s[1], s[1] === 'hatch' ? hatch(g) : paint(s[1])]));
+  bands(g, rows, X, h, ink);
   rows.forEach((r, i) => { let base = 0; const x = Math.round(X(i)), wide = Math.round(X(i + 1)) - x; for (const [f, col] of stack) { const v = f(r); if (v) { g.fillStyle = colours[col]; g.fillRect(x, y(base + v), wide, y(base) - y(base + v)); base += v } } });
   const line = (f, colour, dash = []) => { g.strokeStyle = colour; g.lineWidth = 2; g.setLineDash(dash); g.beginPath(); rows.forEach((r, i) => { g.lineTo(X(i), y(f(r))); g.lineTo(X(i + 1), y(f(r))) }); g.stroke(); g.setLineDash([]) };
   for (const [f, col] of lines) line(f, colours[col]);
   if (spec.limit) { line(spec.limit, ink, [6, 4]); const v = spec.limit(rows.at(-1)), text = `${spec.limitName}: ${v}`, tw = g.measureText(text).width; g.fillStyle = paint('--bg'); g.fillRect(2, y(v) - 20, tw + 8, 17); g.fillStyle = ink; g.fillText(text, 6, y(v) - 7) }
+  for (const [q, text, x, colour] of labels.splice(0)) { q.fillStyle = colour; q.fillText(text, x, 15) }
   if (hover?.c === c) { const i = Math.floor((hover.x - X(0)) / bar); if (i >= 0 && i < n) { g.fillStyle = ink; g.fillRect(X(i), 0, 1, h); tip([spec.time ? spec.time(rows[i]) : clock(S.t - n + 1 + i), ...[...stack, ...lines, ...(spec.limit ? [[spec.limit, , spec.limitName]] : [])].map(s => `${s[0](rows[i]).toFixed(spec.digits ?? 0)} ${s[2]}`)].join('\n')) } else tip() }
 }
 function seismogram(c, rows) {
-  const { g, w, h } = surface(c); if (!w) return;
+  const { g, w, h } = surface2d(c); if (!w) return;
   const lane = h / NODES, crit = paint('--crit'), calm = paint('--third'), ink = paint('--soft'), n = rows.length, bar = w / WINDOW;
   for (let s = 0; s < NODES; s++) rows.forEach((r, i) => { const x = Math.round(w - (n - i) * bar), wide = Math.max(1, Math.round(w - (n - i - 1) * bar) - x), size = Math.min(.47, .06 + .16 * Math.log2(Math.max(1, r.w.shaking[s]))) * lane; g.fillStyle = r.o.agree[s] ? crit : calm; g.fillRect(x, lane * (s + .5) - size, wide, 2 * size) });
-  g.fillStyle = ink; for (let s = 0; s < NODES; s++) { const text = 'Sensor ' + (s + 1); g.fillStyle = paint('--bg'); g.fillRect(0, lane * s + 2, g.measureText(text).width + 6, 15); g.fillStyle = ink; g.fillText(text, 2, lane * s + 14) }
+  g.fillStyle = ink; for (let s = 0; s < NODES; s++) { if (s % 4) continue; const text = 'Sensor ' + (s + 1); g.fillStyle = paint('--bg'); g.fillRect(0, lane * s + 2, g.measureText(text).width + 6, 15); g.fillStyle = ink; g.fillText(text, 2, lane * s + 14) }
 }
 function tip(text) { const e = $('tip'); e.hidden = !text; if (!text) return; e.textContent = text; const r = e.getBoundingClientRect(); e.style.left = Math.max(4, Math.min(innerWidth - r.width - 8, hover.cx + 14)) + 'px'; e.style.top = Math.max(4, hover.cy - r.height - 12) + 'px' }
 document.addEventListener('pointermove', e => { const c = e.target.closest?.('canvas[data-plot]'); if (c) hover = { c, x: e.clientX - c.getBoundingClientRect().left, cx: e.clientX, cy: e.clientY }; else if (hover) { hover = null; tip() } else return; if (!playing) draw(); if (!R.playing) rlDraw() });
@@ -277,7 +288,7 @@ document.addEventListener('pointermove', e => { const c = e.target.closest?.('ca
 // Packets as moving dots, one for every four real packets. They show proportions, not single packets.
 let dots = [], spawn = [0, 0], lost = [0, 0];
 function flow(dt) {
-  const c = $('flow'), { g, w, h } = surface(c); if (!w) return;
+  const c = $('flow'), { g, w, h } = surface2d(c); if (!w) return;
   const o = row('yours').o, gap = 28, block = (w - 5 * gap) / 6, at = i => i * (block + gap) + block / 2, colours = [paint('--crit'), paint('--other')], ink = paint('--ink'), soft = paint('--line');
   const mid = h * .42, pile = h * .8; g.fillStyle = soft; g.fillRect(at(0), mid - 1, at(5) - at(0), 2);
   const full = Math.min(1.1, total(o) / BUFFER), box = { x: at(3) - 34, w: 68 }; let base = h - 8;
@@ -325,14 +336,15 @@ function draw() {
   const C = CASES[name], w = row('yours').w, busy = S.world.busy;
   $('play').textContent = playing ? 'Pause' : 'Play'; $('start').disabled = busy; $('start').textContent = busy ? C.busy : C.start; $('small').hidden = !volcano(); $('small').disabled = busy;
   $('now').textContent = `${clock(S.t)}, ${volcano() ? w.main ? 'eruption' : w.event ? 'small earthquake' : 'calm' : w.main ? 'upset' : 'normal operation'}`;
-  $('story').textContent = story(); scores();
+  $('story').textContent = story(); state(); mountain(0); scores();
   for (const k of SIDES) {
     const box = $(k), o = row(k).o, on = (e, yes, c) => { e.setAttribute('fill', yes ? c : 'var(--bg)'); e.setAttribute('stroke', c) };
     box.querySelector('.c').style.width = 100 * o.admitted[0] / o.link + '%'; box.querySelector('.o').style.width = 100 * o.admitted[1] / o.link + '%';
     box.querySelector('.use').textContent = `This second: ${num(o.admitted[0] + o.admitted[1])} of ${o.link} places on the link used, ${num(dropped(o))} packets dropped.`;
     if (volcano()) {
-      box.querySelectorAll('.s').forEach(e => on(e, o.sent.length > 0, 'var(--crit)')); box.querySelectorAll('.hot').forEach(e => { e.style.display = w.main ? '' : 'none' });
-      const recent = S.rows[k].slice(-5); box.querySelectorAll('.h').forEach((e, i) => on(e, recent.some(r => r.o.reports[i]), 'var(--other)'));
+      const seismic = Math.min(NODES, o.sent.length); box.querySelectorAll('.s').forEach((e, i) => on(e, i < seismic, 'var(--crit)'));
+      const recent = S.rows[k].slice(-5), warm = o.reports.map((_, i) => recent.some(r => r.o.reports[i])); box.querySelectorAll('.h').forEach((e, i) => on(e, warm[i], 'var(--other)'));
+      box.querySelector('.s-text').textContent = `${seismic} of ${NODES} seismic sensors are sending`; box.querySelector('.h-text').textContent = `${warm.filter(Boolean).length} of ${SENSORS} temperature sensors sent something in the last 5 seconds`;
     } else { box.querySelectorAll('.h').forEach((e, i) => on(e, o.uploading[i], 'var(--other)')); box.querySelector('.alarm').style.opacity = w.main ? 1 : .15 }
     plot(box.querySelector('canvas'), LOAD(), S.rows[k]);
   }
@@ -456,11 +468,12 @@ $('small').onclick = () => { S.world.smallEvent(S.situation.strength); playing =
 $('play').onclick = () => { playing = !playing; draw() }; $('again').onclick = () => begin(true);
 $('pick-volcano').onclick = () => open('volcano'); $('pick-factory').onclick = () => open('factory');
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => draw());
+let inView = false; new IntersectionObserver(e => { inView = e.at(-1).isIntersecting }).observe($('mountain'));
 function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now;
   if (playing) {
     owed = Math.min(owed + dt * $('speed').value, 60); let moved = false; while (owed >= 1) { step(); owed--; moved = true }
-    if (moved) { refigure(); draw() } flow(dt);
+    if (moved) { refigure(); draw() } flow(dt); if (inView) mountain(dt);
   }
   requestAnimationFrame(frame);
 }

@@ -1,7 +1,7 @@
 // Compares the engine with the Python version, and attacks the floor and the gate.
 import { existsSync, readFileSync } from 'node:fs';
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-const E = new Function(`const POLICY = ${read('policy.json')};const TRAINED = ${read('agents.json')};${read('engine.js')};${read('rl.js')};return { TRAINED, TRAFFIC, TrainedQueue, priceAt, waitingCost, NETWORKS, POLICY, TODAY, BUFFER, NODES, BLOCK, defaults, random, Link, WORLDS, SYSTEMS, gate, rehearse, floorFor }`)();
+const E = new Function(`const POLICY = ${read('policy.json')};const TRAINED = ${read('agents.json')};const SITES = ${read('sites.json')};${read('engine.js')};${read('rl.js')};return { TRAINED, TRAFFIC, TrainedQueue, priceAt, waitingCost, NETWORKS, POLICY, TODAY, BUFFER, NODES, BLOCK, defaults, random, Link, WORLDS, SYSTEMS, gate, rehearse, floorFor }`)();
 const assert = (ok, what) => { if (!ok) throw Error(what) };
 const net = { link: 100 };
 
@@ -53,7 +53,7 @@ assert(peak > 200, 'without the floor, a lazy agent should fail'); console.log(`
 
 // The gate.
 const now = E.defaults('volcano'), ask = (p, backlog = 0) => E.gate('volcano', typeof p === 'string' ? p : JSON.stringify({ changes: Object.entries(p).map(([setting, value]) => ({ setting, value })) }), now, { link: 100, backlog });
-for (const p of ['', 'null', '[]', '{"a":1}', { Q: '200' }, { Q: 99 }, { Q: 601 }, { Q: 150.5 }, { s_min: 0 }, { s_min: 101 }, { event_votes: 9 }, '{"changes":[{"setting":"event_threshold","value":1e999}]}', '{"changes":{}}', '{"changes":[null]}', '{"changes":[{"setting":["Q"],"value":150}]}', '{"changes":[{"setting":"Q","value":150},{"setting":"Q","value":160}]}', '{"changes":[{"setting":"__proto__","value":1}]}', { Q: null }, { seismic_priority: 'toString' }, { seismic_sending: 3 }, { constructor: 1 }])
+for (const p of ['', 'null', '[]', '{"a":1}', { Q: '200' }, { Q: 99 }, { Q: 601 }, { Q: 150.5 }, { s_min: 0 }, { s_min: 101 }, { event_votes: 25 }, '{"changes":[{"setting":"event_threshold","value":1e999}]}', '{"changes":{}}', '{"changes":[null]}', '{"changes":[{"setting":["Q"],"value":150}]}', '{"changes":[{"setting":"Q","value":150},{"setting":"Q","value":160}]}', '{"changes":[{"setting":"__proto__","value":1}]}', { Q: null }, { seismic_priority: 'toString' }, { seismic_sending: 3 }, { constructor: 1 }])
   assert(!ask(p).accepted && ask(p).policy === now, `the gate accepted ${JSON.stringify(p)}`);
 assert(!ask({ Q: 120 }, 130).accepted, 'backlog too high'); assert(ask({ Q: 120 }, 100).policy.Q === 120, 'a good proposal must pass');
 for (const [k, f] of Object.entries(E.POLICY.volcano)) for (const v of f.choices ? Object.keys(f.choices) : f.safety ? [f.default] : [f.min, f.max]) assert(ask({ [k]: v }).policy[k] === v, `the gate refused ${k} ${v}`);

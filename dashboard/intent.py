@@ -27,9 +27,9 @@ EXPLAIN_TIMEOUT = 10     # with the wait and the answer, this stays under the 90
 BUFFER = 600             # packets the gateway can hold, as in engine.js
 
 WORLD = {
-    "volcano": """A volcano is watched by 8 seismic sensors and 12 temperature sensors, all on batteries. \
+    "volcano": """A volcano is watched by 24 seismic sensors and 24 temperature sensors, all on batteries. \
 They share one slow radio link of {link} packets per second. Seismic data matters most, above all during an event. \
-A seismic sensor sends 9 packets per second while it sends. Sending costs battery energy. \
+A seismic sensor sends 3 packets per second while it sends. Sending costs battery energy. \
 During an eruption, sensors that send every second flood the link with repeated temperatures.""",
     "factory": """A factory has 100 devices and 20 machines on one link of {link} packets per second. \
 During an upset, 350 alerts arrive in 10 minutes, while each machine uploads a recording of 1000 packets. \
