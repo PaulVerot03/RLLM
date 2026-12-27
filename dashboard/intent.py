@@ -23,7 +23,7 @@ MAX_BODY = 2000          # bytes
 MAX_INTENT = 300         # characters
 MAX_WAITING = 4          # requests, including the one that the model is answering
 LLM_TIMEOUT = 40         # seconds
-EXPLAIN_TIMEOUT = 20
+EXPLAIN_TIMEOUT = 10     # with the wait and the answer, this stays under the 90 s that the page waits
 BUFFER = 600             # packets the gateway can hold, as in engine.js
 
 WORLD = {
