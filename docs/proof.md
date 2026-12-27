@@ -104,6 +104,7 @@ If `Q` changes over time, use its average.
 | A preset level always meets the floor | Proven above, and checked the same way |
 | Average backlog bounds | Proven above. The backlog rule's bound is also checked in one long run |
 | The backlog rule reserves less capacity than the fixed policy | Simulated only, on made-up traffic |
-| Real switches, limiters and radios behave like the model | **Not tested yet** (milestones 3 and 5) |
+| A real limiter and switch queue behave like the model | **Not exactly.** Under stress the backlog passed `Q`. See [`emulation.md`](emulation.md) |
+| Real radios and ESP32 nodes behave like the model | **Not tested yet** (milestone 5) |
 | The LLM makes good choices | Measured in `results/llm_*.md`. Safety does not depend on it |
 | The PPO agent makes good choices | **Not tested yet** (milestone 4). Safety does not depend on it |
